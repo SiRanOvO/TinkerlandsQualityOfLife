@@ -1,4 +1,4 @@
-// Map Auto Explore 1.1.1
+// Map Auto Explore @VERSION@
 // The current native minimap keeps a display surface AND a per-region save buffer.
 function MAE_State() {
     if (!variable_global_exists("__MapAutoExploreState")) {
@@ -76,17 +76,17 @@ function MAE_Update() {
 
     try {
         _map.explore_all();
-        // explore_all clears only the GPU surface. Save it before native reload/save.
-        _map.save_explored_area(_region);
+        // Older builds require a surface-to-buffer save; current Playtest updates both.
+        if (variable_struct_exists(_map, "save_explored_area")) _map.save_explored_area(_region);
         var _size = buffer_get_size(_buffer);
         if (_size < 4) return;
         var _first = buffer_peek(_buffer, 0, buffer_u32);
         var _last = buffer_peek(_buffer, _size - 4, buffer_u32);
-        if (_first != 0 || _last != 0) return;
+        if ((_first >> 24) != 0 || (_last >> 24) != 0) return;
         _s.pending = false;
         _s.applied += 1;
         _s.errorReported = false;
-        show_debug_message("MapAutoExplore: revealed region " + string(_region) + " (1.1.1)");
+        show_debug_message("MapAutoExplore: revealed region " + string(_region) + " (@VERSION@)");
     } catch (_error) {
         if (!_s.errorReported) {
             show_debug_message("MapAutoExplore: retry after error " + string(_error));
@@ -97,7 +97,7 @@ function MAE_Update() {
 
 OnModLoad(function() {
     MAE_Reset();
-    show_debug_message("MapAutoExplore: loaded 1.1.1");
+    show_debug_message("MapAutoExplore: loaded @VERSION@");
 });
 OnWorldGenerationStart(function() { MAE_Reset(); });
 OnWorldGenerationEnd(function() { MAE_Reset(); });

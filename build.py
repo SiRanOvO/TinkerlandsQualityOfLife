@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.1.1'
+VERSION = '1.1.2'
 PACKAGE_NAME = f'Map_Auto_Explore_{VERSION}.zip'
 SCRIPT_NAME = 'scripts/MapAutoExplore@MapAutoExplore.json'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
@@ -16,7 +16,7 @@ def build(destination=None):
     if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', VERSION):
         raise ValueError('VERSION must use three numeric components: x.x.x')
     destination = Path(destination) if destination else ROOT / PACKAGE_NAME
-    source = (ROOT / 'src' / 'map_auto_explore.gml').read_text(encoding='utf-8')
+    source = (ROOT / 'src' / 'map_auto_explore.gml').read_text(encoding='utf-8').replace('@VERSION@', VERSION)
     record = {'id': 5001, 'key': 'MapAutoExplore@MapAutoExplore',
               'event': 'E_CS_EVENT.None',
               'code': source.replace(',', '#$#').replace('"', '%$%')}
