@@ -1,5 +1,7 @@
 # 术思染的生活质量更新
 
+**简体中文** · [English](README.en.md)
+
 **SiRan's Quality of Life Updates**（**SiRan's QoL**）合并六项 Tinkerlands 功能。首版目标为独立 Playtest 单人模式。从主菜单的「模组设置」单独切换各项；切换即保存，适用于所有单人世界。
 
 | 功能 | 效果 |
