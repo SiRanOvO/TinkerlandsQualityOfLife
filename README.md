@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md)
 
-**SiRan's Quality of Life Updates**（**SiRan's QoL**）合并六项 Tinkerlands 功能。首版目标为独立 Playtest 单人模式。从主菜单的「模组设置」单独切换各项；切换即保存，适用于所有单人世界。
+**SiRan's Quality of Life Updates**（**SiRan's QoL**）合并六项 Tinkerlands 功能，面向正式版和独立 Playtest 的单人模式。从主菜单的「模组设置」单独切换各项；切换即保存，适用于所有单人世界。
 
 | 功能 | 效果 |
 | --- | --- |
@@ -19,6 +19,6 @@
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/2686808092/TinkerlandsQualityOfLife/releases) 获取 `SiRans_QoL_1.0.0.zip`，放入独立 **Tinkerlands Playtest** 的 `mods` 目录，移除六个独立旧包后重启。从主菜单打开「模组设置」。首次安装时仅自动探索默认关闭。首发仅验证独立 Playtest 单人（Steam Build `26982399`），不声明支持正式游戏分支或联机。
+从 [GitHub Releases](https://github.com/2686808092/TinkerlandsQualityOfLife/releases) 获取 `SiRans_QoL_1.0.0.zip`，原样放入你所用的 **Tinkerlands** 或 **Tinkerlands Playtest** 安装目录的 `mods` 文件夹，移除六个独立旧包后重启。从主菜单打开「模组设置」。首次安装时仅自动探索默认关闭。
 
 构建发布包：`python build.py`。独立接入测试包：`python build.py --candidate --example`。供其他 Mod 使用的接口见 [Mod Settings API](SETTINGS_API.md)。

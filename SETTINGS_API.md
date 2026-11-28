@@ -1,6 +1,6 @@
 # Mod Settings API v1
 
-`SiRan's Quality of Life Updates` (SiRan's QoL) exposes the optional global `__SIRAN_MOD_SETTINGS` on Tinkerlands Playtest. It gives independently installed GML mods a tab in **Mod Settings**. Your mod owns its settings and gameplay; the host only renders the switches and calls your read/write functions. No ZIP hot reload is supported: restart the game after adding, removing, or replacing a mod ZIP.
+`SiRan's Quality of Life Updates` (SiRan's QoL) exposes the optional global `__SIRAN_MOD_SETTINGS` for Tinkerlands GML mods. It gives independently installed mods a tab in **Mod Settings**. Your mod owns its settings and gameplay; the host only renders the switches and calls your read/write functions. No ZIP hot reload is supported: restart the game after adding, removing, or replacing a mod ZIP.
 
 ## Register once when available
 
