@@ -1,21 +1,28 @@
-// Night Vision 1.0.1 -- Tinkerlands' official GML mod runtime.
+// Night Vision 1.1.0 -- Tinkerlands' official GML mod runtime.
 // Full ambient light is scoped to rendering; world time keeps running normally.
 
-function NV_LoadSetting() {
+function NV_LoadSetting(_key, _default) {
     ini_open("night_vision.ini");
-    var _enabled = ini_read_real("NightVision", "enabled", 1) != 0;
+    var _enabled = ini_read_real("NightVision", _key, _default) != 0;
     ini_close();
     return _enabled;
 }
 
 function NV_State() {
     if (variable_global_exists("__NightVisionState")) return variable_global_get("__NightVisionState");
-    var _enabled = NV_LoadSetting();
-    var _s = {enabled: _enabled, visible: false, hovered: false, held: false,
-        previousDown: false, rect: [0, 0, 0, 0], scale: 1, light: undefined,
+    var _enabled = NV_LoadSetting("enabled", 1);
+    var _cables = NV_LoadSetting("show_cables", 1);
+    var _s = {enabled: _enabled, showCables: _cables, cableAvailable: false, hiddenCableBuffs: [],
+        cableBuffPlayer: noone, originalPlayerBuffs: undefined,
+        visible: false, hovered: 0, held: false,
+        previousDown: false, rect: [0, 0, 0, 0], cableRect: [0, 0, 0, 0], scale: 1, light: undefined,
         lightSaved: false, oldAmbient: 0, lowPlayer: noone, oldLowLight: undefined,
         shielded: false, savedInput: [],
         icon: asset_get_index("sprItemAccesoryEyeOfTruth"),
+        cableIcon: asset_get_index("sprItemWireRed"),
+        equipmentItems: method(undefined, asset_get_index("container_get_item_list")),
+        activeInventoryItems: method(undefined, asset_get_index("_get_active_on_inventory_item_list")),
+        hasBuff: method(undefined, asset_get_index("entity_buff_ongoing")),
         mapIcon: asset_get_index("sprGUIIngameIconMap"),
         setTooltip: method(undefined, asset_get_index("set_tooltip"))};
     variable_global_set("__NightVisionState", _s);
@@ -25,12 +32,16 @@ function NV_State() {
 function NV_SetEnabled(_s, _enabled) {
     if (_s.enabled == _enabled) return;
     _s.enabled = _enabled;
+    NV_SaveSetting("enabled", _enabled);
+}
+
+function NV_SaveSetting(_key, _enabled) {
     ini_open("night_vision.ini");
-    ini_write_real("NightVision", "enabled", _enabled ? 1 : 0);
+    ini_write_real("NightVision", _key, _enabled ? 1 : 0);
     ini_close();
 }
 
-function NV_Label(_enabled) {
+function NV_Label(_enabled, _cables, _available) {
     var _language = "english";
     if (variable_global_exists("__LANG_ENUM") && variable_global_exists("__ALL_LANGS__")) {
         var _index = variable_global_get("__LANG_ENUM");
@@ -39,9 +50,78 @@ function NV_Label(_enabled) {
             _language = _languages[_index];
         }
     }
+    if (_cables) {
+        if (!_available) {
+            if (_language == "chinese_simplified") return "缆线：当前无法查看";
+            if (_language == "chinese_traditional") return "纜線：目前無法查看";
+            return "Cables: Cable vision unavailable";
+        }
+        if (_language == "chinese_simplified") return _enabled ? "缆线：显示" : "缆线：隐藏";
+        if (_language == "chinese_traditional") return _enabled ? "纜線：顯示" : "纜線：隱藏";
+        return _enabled ? "Cables: ON" : "Cables: OFF";
+    }
     if (_language == "chinese_simplified") return _enabled ? "夜视：开" : "夜视：关";
     if (_language == "chinese_traditional") return _enabled ? "夜視：開" : "夜視：關";
     return _enabled ? "Night Vision: ON" : "Night Vision: OFF";
+}
+
+function NV_CableAvailable(_s) {
+    var _player = MY_PLAYER;
+    return instance_exists(_player) && _s.hasBuff(_player, E_BUFFS.cable_vision);
+}
+
+function NV_WithoutCableBuff(_buffs) {
+    var _remaining = [];
+    for (var _i = 0; _i < array_length(_buffs); _i++) {
+        var _buff = _buffs[_i];
+        if (_buff[0] != E_BUFFS.cable_vision) array_push(_remaining, _buff);
+    }
+    if (array_length(_remaining) != array_length(_buffs)) return _remaining;
+    return undefined;
+}
+
+function NV_MaskItemCableBuff(_s, _item, _key) {
+    if (_item == 0 || is_undefined(_item)) return;
+    var _buffs = ds_map_find_value(_item, _key);
+    if (!is_array(_buffs)) return;
+    var _remaining = NV_WithoutCableBuff(_buffs);
+    if (is_undefined(_remaining)) return;
+    array_push(_s.hiddenCableBuffs, {item: _item, key: _key, buffs: _buffs});
+    ds_map_replace(_item, _key, _remaining);
+}
+
+function NV_HideCableOverlay(_s) {
+    var _player = MY_PLAYER;
+    // Mirror the sources used by the native world renderer's cable-vision check.
+    var _equipment = _s.equipmentItems(_player.equipmentContainer);
+    for (var _i = 0; _i < ds_list_size(_equipment); _i++) {
+        var _item = ds_list_find_value(_equipment, _i);
+        NV_MaskItemCableBuff(_s, _item, E_ITEM_DATA.buff_list);
+        NV_MaskItemCableBuff(_s, _item, E_ITEM_DATA.set_buff);
+    }
+    var _inventory = _s.activeInventoryItems();
+    for (var _i = 0; _i < array_length(_inventory); _i++) {
+        NV_MaskItemCableBuff(_s, _inventory[_i], E_ITEM_DATA.buff_list);
+    }
+    var _remaining = NV_WithoutCableBuff(_player.buffs);
+    if (!is_undefined(_remaining)) {
+        _s.cableBuffPlayer = _player;
+        _s.originalPlayerBuffs = _player.buffs;
+        _player.buffs = _remaining;
+    }
+}
+
+function NV_RestoreCableBuffs(_s) {
+    for (var _i = 0; _i < array_length(_s.hiddenCableBuffs); _i++) {
+        var _record = _s.hiddenCableBuffs[_i];
+        ds_map_replace(_record.item, _record.key, _record.buffs);
+    }
+    if (array_length(_s.hiddenCableBuffs) > 0) _s.hiddenCableBuffs = [];
+    if (instance_exists(_s.cableBuffPlayer)) {
+        _s.cableBuffPlayer.buffs = _s.originalPlayerBuffs;
+        _s.cableBuffPlayer = noone;
+        _s.originalPlayerBuffs = undefined;
+    }
 }
 
 function NV_Visible() {
@@ -75,8 +155,12 @@ function NV_Layout(_s, _gw, _gh) {
     var _mapCenterX = sprite_get_width(_s.mapIcon) / 2 - sprite_get_xoffset(_s.mapIcon);
     var _mapCenterY = sprite_get_height(_s.mapIcon) / 2 - sprite_get_yoffset(_s.mapIcon);
     var _x = round(_gw - (128 - _mapCenterX) * _scale);
-    var _y = round((6 + _mapCenterY) * _scale);
+    var _top = (6 + _mapCenterY) * _scale;
+    var _y = round(_top);
     _s.rect = [_x, _y, _x + _w, _y + _h];
+    // Use the native toolbar's centre-to-centre pitch, vertically.
+    var _cableY = round(_top + 18 * _scale);
+    _s.cableRect = [_x, _cableY, _x + _w, _cableY + _h];
 }
 
 function NV_Cached(_key) {
@@ -128,24 +212,32 @@ function NV_RestoreInput(_s) {
     _s.shielded = false;
 }
 
+function NV_Hit(_input, _r) {
+    return _input.x >= _r[0] && _input.x <= _r[2] && _input.y >= _r[1] && _input.y <= _r[3];
+}
+
 // A press toggles once; a held click remains captured even after leaving the button.
 function NV_Frame(_s, _input, _visible, _gw, _gh) {
     NV_Layout(_s, _gw, _gh);
     _s.visible = _visible;
-    var _r = _s.rect;
-    _s.hovered = _visible && _input.focused && _input.x >= _r[0] && _input.x <= _r[2]
-        && _input.y >= _r[1] && _input.y <= _r[3];
+    _s.hovered = 0;
     var _capture = _s.held;
     if (!_visible || !_input.focused) {
         _s.held = false;
         _s.previousDown = _input.down;
         return _capture;
     }
-    if (_s.hovered && _input.pressed && !_s.previousDown) {
-        NV_SetEnabled(_s, !_s.enabled);
+    if (NV_Hit(_input, _s.rect)) _s.hovered = 1;
+    else if (NV_Hit(_input, _s.cableRect)) _s.hovered = 2;
+    if (_s.hovered != 0 && _input.pressed && !_s.previousDown) {
+        if (_s.hovered == 1) NV_SetEnabled(_s, !_s.enabled);
+        else if (_s.cableAvailable) {
+            _s.showCables = !_s.showCables;
+            NV_SaveSetting("show_cables", _s.showCables);
+        }
         _s.held = true;
     }
-    _capture = _capture || _s.held || _s.hovered;
+    _capture = _capture || _s.held || _s.hovered != 0;
     if (!_input.down) _s.held = false;
     _s.previousDown = _input.down;
     return _capture;
@@ -198,34 +290,37 @@ function NV_ApplyLight(_s) {
 
 function NV_Draw(_s) {
     if (!_s.visible || !NV_Visible()) return;
-    var _r = _s.rect;
-    var _w = _r[2] - _r[0];
-    var _h = _r[3] - _r[1];
     var _oldColor = draw_get_color();
     var _oldAlpha = draw_get_alpha();
     draw_set_color(c_white);
     draw_set_alpha(1);
-    var _iw = sprite_get_width(_s.icon);
-    var _ih = sprite_get_height(_s.icon);
-    var _iconScale = 16 * _s.scale / max(_iw, _ih);
-    var _ix = round(_r[0] + (_w - _iw * _iconScale) / 2 + sprite_get_xoffset(_s.icon) * _iconScale);
-    var _iy = round(_r[1] + (_h - _ih * _iconScale) / 2 + sprite_get_yoffset(_s.icon) * _iconScale);
-    var _shadow = make_color_rgb(24, 15, 30);
-    var _shadowOffset = max(1, round(_s.scale));
-    draw_sprite_ext(_s.icon, 0, _ix + _shadowOffset, _iy + _shadowOffset,
-        _iconScale, _iconScale, 0, _shadow, _s.enabled ? 0.7 : 0.4);
-    draw_sprite_ext(_s.icon, 0, _ix, _iy, _iconScale, _iconScale, 0, c_white, _s.enabled ? 1 : 0.55);
+    NV_DrawIcon(_s.rect, _s.icon, _s.scale, _s.enabled);
+    NV_DrawIcon(_s.cableRect, _s.cableIcon, _s.scale, _s.cableAvailable && _s.showCables);
     draw_set_color(_oldColor);
     draw_set_alpha(_oldAlpha);
 }
 
+function NV_DrawIcon(_r, _icon, _scale, _enabled) {
+    var _iw = sprite_get_width(_icon);
+    var _ih = sprite_get_height(_icon);
+    var _iconScale = 16 * _scale / max(_iw, _ih);
+    var _ix = round((_r[0] + _r[2] - _iw * _iconScale) / 2 + sprite_get_xoffset(_icon) * _iconScale);
+    var _iy = round((_r[1] + _r[3] - _ih * _iconScale) / 2 + sprite_get_yoffset(_icon) * _iconScale);
+    var _shadow = make_color_rgb(24, 15, 30);
+    var _shadowOffset = max(1, round(_scale));
+    draw_sprite_ext(_icon, 0, _ix + _shadowOffset, _iy + _shadowOffset,
+        _iconScale, _iconScale, 0, _shadow, _enabled ? 0.7 : 0.4);
+    draw_sprite_ext(_icon, 0, _ix, _iy, _iconScale, _iconScale, 0, c_white, _enabled ? 1 : 0.55);
+}
+
 function NV_SubmitTooltip(_s) {
-    if (!_s.visible || !_s.hovered || !NV_Visible()) return;
-    var _r = _s.rect;
+    if (!_s.visible || _s.hovered == 0 || !NV_Visible()) return;
+    var _cables = _s.hovered == 2;
+    var _r = _cables ? _s.cableRect : _s.rect;
     // Native toolbar tooltips sit to the left, with right-aligned text.
     // Submit before Draw GUI: objGUIIngameController draws the native purple
     // capsule in GUI End and clears it each frame, including after hover ends.
-    var _label = "[fa_right]" + NV_Label(_s.enabled);
+    var _label = "[fa_right]" + NV_Label(_cables ? _s.showCables : _s.enabled, _cables, _s.cableAvailable);
     var _x = (_r[0] + _r[2]) / 2 - 20 * _s.scale;
     var _y = (_r[1] + _r[3]) / 2;
     _s.setTooltip(_label, _x, _y);
@@ -233,13 +328,14 @@ function NV_SubmitTooltip(_s) {
 
 OnModLoad(function() {
     NV_State();
-    show_debug_message("NightVision: loaded 1.0.1");
+    show_debug_message("NightVision: loaded 1.1.0");
 });
 
 OnModUpdate(function() {
     var _s = NV_State();
     NV_RestoreLight(_s);
     NV_RestoreInput(_s);
+    _s.cableAvailable = NV_CableAvailable(_s);
     var _input = NV_ReadInput();
     var _visible = NV_Visible();
     var _gw = display_get_gui_width();
@@ -252,11 +348,19 @@ OnModUpdate(function() {
 OnModDraw(function() {
     var _s = NV_State();
     NV_ApplyLight(_s);
+    // World Draw End reads the native cable-vision effect before compositing
+    // its native overlay. Hide only that effect, and only for world rendering.
+    _s.cableAvailable = NV_CableAvailable(_s);
+    if (_s.cableAvailable && !_s.showCables) NV_HideCableOverlay(_s);
 });
 
 OnModDrawEnd(function() {
     var _s = NV_State();
     NV_SubmitTooltip(_s);
+});
+
+OnModDrawGUI(function() {
+    NV_RestoreCableBuffs(NV_State());
 });
 
 OnModDrawGUIEnd(function() {
