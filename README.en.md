@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-**SiRan's QoL** combines six standalone mods into one package for singleplayer in both **Tinkerlands** and **Tinkerlands Playtest**. Open **Mod Settings** from the title screen to configure each feature independently. Settings save immediately and apply when you enter a world.
+**SiRan's QoL** combines six standalone Tinkerlands mods into one package. Open **Mod Settings** from the title screen to configure each feature independently. Settings save immediately and apply when you enter a world.
 
 | Feature | What it does |
 | --- | --- |
@@ -16,7 +16,7 @@
 ## Install or upgrade
 
 1. Download `SiRans_QoL_1.0.0.zip` from [GitHub Releases](https://github.com/2686808092/TinkerlandsQualityOfLife/releases). Keep it zipped.
-2. Place the QoL ZIP in the `mods` folder of the **Tinkerlands** or **Tinkerlands Playtest** installation you use. If any of the six standalone packs listed above are present, remove their ZIPs from that folder.
+2. Place the QoL ZIP in the game's `mods` folder. If any of the six standalone packs listed above are present, remove their ZIPs from that folder.
 3. Restart the game and open **Mod Settings** from the title screen.
 
 If a standalone pack is still installed, the title screen lists the conflict and QoL suspends its gameplay features. The native singleplayer menu stays available.
