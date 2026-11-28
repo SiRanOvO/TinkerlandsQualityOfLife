@@ -1,0 +1,61 @@
+"""Package QoL and, on request, the independent settings API example."""
+import argparse
+import json
+from pathlib import Path
+import re
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parent
+VERSION = '1.0.0'
+LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
+             'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
+
+
+def write_package(path, key, script_id, source, comment, item=None):
+    with ZipFile(path, 'w', ZIP_DEFLATED) as package:
+        for language in LANGUAGES:
+            package.writestr(language, '{}')
+        package.writestr(f'scripts/{key}.json', json.dumps({
+            'key': key, 'id': script_id, 'event': 'E_CS_EVENT.None',
+            'code': source.replace(',', '#$#').replace('"', '%$%'),
+        }))
+        package.comment = comment.encode('ascii')
+        if item is not None:
+            package.writestr(f'items/{item["key"]}.json', json.dumps(item))
+    with ZipFile(path) as package:
+        assert package.testzip() is None
+        assert all(isinstance(json.loads(package.read(name)), dict) for name in LANGUAGES)
+        assert json.loads(package.read(f'scripts/{key}.json'))['code'].replace('#$#', ',').replace('%$%', '"') == source
+        if item is not None:
+            assert json.loads(package.read(f'items/{item["key"]}.json')) == item
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--example', action='store_true')
+    parser.add_argument('--candidate', action='store_true', help='Build a candidate under verification/')
+    args = parser.parse_args()
+    if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
+        raise ValueError('VERSION must be x.x.x')
+    output = ROOT / 'verification' if args.candidate else ROOT
+    output.mkdir(exist_ok=True)
+    modules = ('target_reforge', 'fisherman_table', 'five_gift_amity',
+               'map_auto_explore', 'movable_waypoints', 'night_vision')
+    source = ROOT / 'src'
+    item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
+    names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
+    script = '\n'.join((source / name).read_text(encoding='utf-8') for name in names)
+    script = script.replace('@VERSION@', VERSION).replace('@ITEM_KEY@', item['key'])
+    suffix = '_candidate' if args.candidate else ''
+    label = ' candidate' if args.candidate else ''
+    print(write_package(output / f'SiRans_QoL_{VERSION}{suffix}.zip', 'SiRansQoL@main', 64270,
+                        script, f"SiRan's Quality of Life Updates {VERSION}{label}", item))
+    if args.example:
+        source = (ROOT / 'tests' / 'provider.gml').read_text(encoding='utf-8')
+        print(write_package(ROOT / 'verification/QoL_Settings_Example.zip', 'QoLExample@main', 64298,
+                            source, 'Independent Mod Settings API example'))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,21 @@
+{
+  "id": 64133,
+  "key": "MovableWaypoints@waypoint",
+  "name": "Waypoint",
+  "width": 1,
+  "height": 1,
+  "icon": "sprInteractableTeleport",
+  "quantity_max": 1,
+  "type": "Building",
+  "show": 1,
+  "auto_swing": 1,
+  "action": 7,
+  "speed": 100,
+  "damage": 1,
+  "aim_range": 4,
+  "build_block": "teleport",
+  "actions_per_second": 1,
+  "swing_arc": 180,
+  "buy": 0,
+  "sell": 0
+}

@@ -1,0 +1,127 @@
+function QOL_Setting(_id, _name, _description, _default) {
+    return {id: _id, name: _name, description: _description, enabled: _default};
+}
+
+function QOL_Language() {
+    var _languages = variable_global_get("__ALL_LANGS__");
+    var _index = variable_global_get("__LANG_ENUM");
+    var _language = _languages[_index];
+    if (_language == "chinese_simplified") return 1;
+    if (_language == "chinese_traditional") return 2;
+    return 0;
+}
+
+function QOL_Model() {
+    if (variable_global_exists("__SIRAN_QOL_STATE")) return variable_global_get("__SIRAN_QOL_STATE");
+    var _entries = [
+        QOL_Setting("target_reforge", ["Target Reforge", "更好的重铸", "更好的重鑄"], ["Repeat reforging until the selected affix rolls.", "自动重铸，命中所选词条时停止。", "自動重鑄，命中所選詞條時停止。"], true),
+        QOL_Setting("fisherman_table", ["Fisherman Table", "替换渔夫家具为桌子", "替換漁夫家具為桌子"], ["Allow the Fisherman to move in with a regular table.", "渔夫入住只需普通桌子，其他条件不变。", "漁夫入住只需普通桌子，其他條件不變。"], true),
+        QOL_Setting("five_gift_amity", ["Five Gift Amity", "NPC送礼简化", "NPC送禮簡化"], ["Each accepted gift adds one fifth of maximum amity.", "每次送礼增加五分之一的好感上限。", "每次送禮增加五分之一的好感上限。"], true),
+        QOL_Setting("map_auto_explore", ["Map Auto Explore", "地图自动探索", "地圖自動探索"], ["Reveal the current region; disabling keeps explored areas.", "自动探索当前区域；关闭后保留已探索地图。", "自動探索目前區域；關閉後保留已探索地圖。"], false),
+        QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标", "可移動路標"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。", "關閉後不能拆路標，已有路標仍可放置。"], true),
+        QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果", "更好的視覺效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。", "在局內顯示夜視和纜線開關。"], true)
+    ];
+    ini_open("sirans_qol.ini");
+    for (var _i = 0; _i < array_length(_entries); _i++) {
+        var _entry = _entries[_i];
+        _entry.enabled = ini_read_real("features", _entry.id, _entry.enabled) != 0;
+    }
+    ini_close();
+    var _s = {entries: _entries, providers: [], conflicts: [], controller: undefined, revision: 0,
+        menuIndex: -1, language: -1, menuRevision: -1, tabPage: 0, selected: 0, optionOffset: 0, groups: [], values: [],
+        focus: -1, focusedInput: false, hover: -1, mouseX: -1, mouseY: -1,
+        tooltipRow: -1, tooltipFocus: false, tooltipAt: 0};
+    variable_global_set("__SIRAN_QOL_STATE", _s);
+    return _s;
+}
+
+function QOL_Save(_entry, _value) {
+    ini_open("sirans_qol.ini");
+    ini_write_real("features", _entry.id, _value ? 1 : 0);
+    ini_close();
+    _entry.enabled = _value;
+}
+
+function QOL_Conflicts() {
+    var _names = {"TargetReforge@main": "TargetReforge", "FishermanTable@main": "FishermanTable",
+        "FiveGiftAmity@main": "FiveGiftAmity", "MapAutoExplore@MapAutoExplore": "Map Auto Explore",
+        "MovableWaypoints@main": "Movable Waypoints", "NightVision@main": "NightVision"};
+    var _found = [];
+    var _scripts = variable_global_get("__DB_SCRIPT");
+    for (var _i = 0; _i < array_length(_scripts); _i++) {
+        var _row = _scripts[_i];
+        if (!is_array(_row) || array_length(_row) < 2 || !is_string(_row[1])) continue;
+        if (!variable_struct_exists(_names, _row[1])) continue;
+        var _name = variable_struct_get(_names, _row[1]);
+        array_push(_found, _name);
+    }
+    return _found;
+}
+
+function QOL_HasConflict() {
+    var _s = QOL_Model();
+    return array_length(_s.conflicts) > 0;
+}
+
+function QOL_Enabled(_key) {
+    var _s = QOL_Model();
+    if (array_length(_s.conflicts) > 0) return false;
+    for (var _i = 0; _i < array_length(_s.entries); _i++) {
+        var _entry = _s.entries[_i];
+        if (_entry.id == _key) return _entry.enabled;
+    }
+    return false;
+}
+
+function QOL_MigrateVisualSettings() {
+    ini_open("sirans_qol.ini");
+    var _done = ini_read_real("migration", "night_vision", 0) != 0;
+    ini_close();
+    if (_done) return;
+    ini_open("night_vision.ini");
+    var _night = ini_read_real("NightVision", "enabled", 1);
+    var _cables = ini_read_real("NightVision", "show_cables", 1);
+    ini_close();
+    ini_open("sirans_qol.ini");
+    ini_write_real("NightVision", "enabled", _night);
+    ini_write_real("NightVision", "show_cables", _cables);
+    ini_write_real("migration", "night_vision", 1);
+    ini_close();
+}
+
+function QOL_RegisterProvider(_provider) {
+    if (!is_struct(_provider) || !variable_struct_exists(_provider, "id")
+        || !variable_struct_exists(_provider, "name") || !variable_struct_exists(_provider, "options")) return false;
+    if (!is_string(_provider.id) || _provider.id == "" || !is_array(_provider.name)
+        || array_length(_provider.name) != 3 || !is_array(_provider.options)
+        || array_length(_provider.options) == 0) return false;
+    if (variable_struct_exists(_provider, "shortName")) {
+        if (!is_array(_provider.shortName) || array_length(_provider.shortName) != 3) return false;
+        for (var _i = 0; _i < 3; _i++) if (!is_string(_provider.shortName[_i])) return false;
+    }
+    var _model = QOL_Model();
+    for (var _i = 0; _i < array_length(_model.providers); _i++) {
+        if (_model.providers[_i].id == _provider.id) return false;
+    }
+    var _keys = {};
+    for (var _i = 0; _i < array_length(_provider.options); _i++) {
+        var _row = _provider.options[_i];
+        if (!is_struct(_row) || !variable_struct_exists(_row, "id")
+            || !variable_struct_exists(_row, "name") || !variable_struct_exists(_row, "description")
+            || !variable_struct_exists(_row, "read") || !variable_struct_exists(_row, "write")) return false;
+        if (!is_string(_row.id) || _row.id == "" || variable_struct_exists(_keys, _row.id)
+            || !is_array(_row.name) || array_length(_row.name) != 3
+            || !is_array(_row.description) || array_length(_row.description) != 3) return false;
+        variable_struct_set(_keys, _row.id, true);
+    }
+    array_push(_model.providers, _provider);
+    _model.revision += 1;
+    return true;
+}
+
+OnModLoad(function() {
+    var _s = QOL_Model();
+    _s.conflicts = QOL_Conflicts();
+    if (!QOL_HasConflict()) QOL_MigrateVisualSettings();
+    variable_global_set("__SIRAN_MOD_SETTINGS", {version: 1, register: QOL_RegisterProvider});
+});

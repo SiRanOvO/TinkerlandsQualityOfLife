@@ -1,0 +1,3 @@
+*.zip
+verification/
+__pycache__/
