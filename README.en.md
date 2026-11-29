@@ -15,7 +15,7 @@
 
 ## Install or upgrade
 
-1. Download `SiRans_QoL_1.0.0.zip` from [GitHub Releases](https://github.com/2686808092/TinkerlandsQualityOfLife/releases). Keep it zipped.
+1. Download `SiRans_QoL_1.0.0.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases). Keep it zipped.
 2. Place the QoL ZIP in the game's `mods` folder. If any of the six standalone packs listed above are present, remove their ZIPs from that folder.
 3. Restart the game and open **Mod Settings** from the title screen.
 
