@@ -6,7 +6,7 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.0.0'
+VERSION = '1.2.0'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
 
@@ -40,13 +40,16 @@ def main():
         raise ValueError('VERSION must be x.x.x')
     output = ROOT / 'verification' if args.candidate else ROOT
     output.mkdir(exist_ok=True)
-    modules = ('target_reforge', 'fisherman_table', 'five_gift_amity',
-               'map_auto_explore', 'movable_waypoints', 'night_vision')
+    modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity',
+               'map_auto_explore', 'movable_waypoints', 'night_vision', 'live_map', 'quest_refresh', 'phoenix_phasing')
     source = ROOT / 'src'
     item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
     names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
     script = '\n'.join((source / name).read_text(encoding='utf-8') for name in names)
     script = script.replace('@VERSION@', VERSION).replace('@ITEM_KEY@', item['key'])
+    # The native atlas can omit Simplified Chinese glyphs in a Traditional Chinese game.
+    glyphs = ''.join(sorted(char for char in set(script) if ord(char) >= 128))
+    script = script.replace('@CHINESE_GLYPHS@', glyphs)
     suffix = '_candidate' if args.candidate else ''
     label = ' candidate' if args.candidate else ''
     print(write_package(output / f'SiRans_QoL_{VERSION}{suffix}.zip', 'SiRansQoL@main', 64270,

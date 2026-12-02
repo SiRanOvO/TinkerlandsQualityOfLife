@@ -141,9 +141,9 @@ function QOL_Draw(_s, _l) {
     var _container = _s.entryButton.data.containerSprite;
     var _group = _s.groups[_s.selected];
     var _language = _s.language;
-    var _enabled = ["On", "开", "開"];
-    var _disabled = ["Off", "关", "關"];
-    var _back = ["Back", "返回", "返回"];
+    var _enabled = ["On", "开"];
+    var _disabled = ["Off", "关"];
+    var _back = ["Back", "返回"];
     var _oldColor = draw_get_color();
     var _oldAlpha = draw_get_alpha();
     GUI.DrawContainer(_x, _y + 72 * _z, _w, 237 * _z, _container, _z, false);
@@ -205,7 +205,7 @@ OnModDrawGUIEnd(function() {
         var _w = display_get_gui_width();
         var _h = display_get_gui_height();
         var _z = min(_w / 640, _h / 360);
-        var _texts = ["Mod conflict: remove the standalone packs and restart", "Mod 冲突：请移除旧版独立包并重启", "Mod 衝突：請移除舊版獨立包並重啟"];
+        var _texts = ["Mod conflict: remove the standalone packs and restart", "Mod 冲突：请移除旧版独立包并重启"];
         var _names = "";
         for (var _i = 0; _i < array_length(_s.conflicts); _i++) {
             if (_i > 0) _names += " / ";

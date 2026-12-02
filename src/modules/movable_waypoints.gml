@@ -15,8 +15,7 @@ function QOL_MW_ItemRow(_state) {
     }
     if (_index < 0) return;
     var _item = _items[_index];
-    var _language = variable_global_get("__ALL_LANGS__")[variable_global_get("__LANG_ENUM")];
-    var _name = _language == "chinese_simplified" ? "路标" : (_language == "chinese_traditional" ? "路標" : "Waypoint");
+    var _name = QOL_Language() == 1 ? "路标" : "Waypoint";
     var _target = _state.online ? undefined : E_INTERACTABLES.teleport;
     if (_item[E_ITEM_DATA.build_block] == _target && _item[2] == _name) return;
     // Keep the placed block native: world saves contain `teleport`, not a Mod ID.

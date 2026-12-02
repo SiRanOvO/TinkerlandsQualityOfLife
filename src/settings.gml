@@ -6,20 +6,41 @@ function QOL_Language() {
     var _languages = variable_global_get("__ALL_LANGS__");
     var _index = variable_global_get("__LANG_ENUM");
     var _language = _languages[_index];
-    if (_language == "chinese_simplified") return 1;
-    if (_language == "chinese_traditional") return 2;
-    return 0;
+    return (_language == "chinese_simplified" || _language == "chinese_traditional") ? 1 : 0;
+}
+
+function QOL_EnsureChineseGlyphs(_s) {
+    var _fonts = variable_global_get("__FONTS"), _locale = variable_global_get("__LANG_ENUM");
+    if (_s.chineseFont == _fonts.normal && _s.fontLocale == _locale && _s.fontRevision == _s.revision) return;
+    var _text = "@CHINESE_GLYPHS@";
+    for (var _i = 0; _i < array_length(_s.providers); _i++) {
+        var _p = _s.providers[_i];
+        _text += _p.name[1];
+        if (variable_struct_exists(_p, "shortName")) _text += _p.shortName[1];
+        for (var _j = 0; _j < array_length(_p.options); _j++) {
+            _text += _p.options[_j].name[1] + _p.options[_j].description[1];
+        }
+    }
+    var _ensure = method(undefined, asset_get_index("font_ttf_ensure"));
+    _ensure(_text, _fonts.normalString);
+    _s.chineseFont = _fonts.normal;
+    _s.fontLocale = _locale;
+    _s.fontRevision = _s.revision;
 }
 
 function QOL_Model() {
     if (variable_global_exists("__SIRAN_QOL_STATE")) return variable_global_get("__SIRAN_QOL_STATE");
+    var _questText = {label: "刷新任务", help: "刷新当前 NPC 的任务，原任务进度会清空。",
+        unavailable: "当前没有其他可用任务"};
     var _entries = [
-        QOL_Setting("target_reforge", ["Target Reforge", "更好的重铸", "更好的重鑄"], ["Repeat reforging until the selected affix rolls.", "自动重铸，命中所选词条时停止。", "自動重鑄，命中所選詞條時停止。"], true),
-        QOL_Setting("fisherman_table", ["Fisherman Table", "替换渔夫家具为桌子", "替換漁夫家具為桌子"], ["Allow the Fisherman to move in with a regular table.", "渔夫入住只需普通桌子，其他条件不变。", "漁夫入住只需普通桌子，其他條件不變。"], true),
-        QOL_Setting("five_gift_amity", ["Five Gift Amity", "NPC送礼简化", "NPC送禮簡化"], ["Each accepted gift adds one fifth of maximum amity.", "每次送礼增加五分之一的好感上限。", "每次送禮增加五分之一的好感上限。"], true),
-        QOL_Setting("map_auto_explore", ["Map Auto Explore", "地图自动探索", "地圖自動探索"], ["Reveal the current region; disabling keeps explored areas.", "自动探索当前区域；关闭后保留已探索地图。", "自動探索目前區域；關閉後保留已探索地圖。"], false),
-        QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标", "可移動路標"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。", "關閉後不能拆路標，已有路標仍可放置。"], true),
-        QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果", "更好的視覺效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。", "在局內顯示夜視和纜線開關。"], true)
+        QOL_Setting("target_reforge", ["Target Reforge", "更好的重铸"], ["Repeat reforging until the selected affix rolls.", "自动重铸，命中所选词条时停止。"], true),
+        QOL_Setting("fisherman_table", ["Fisherman Table", "替换渔夫家具为桌子"], ["Allow the Fisherman to move in with a regular table.", "渔夫入住只需普通桌子，其他条件不变。"], true),
+        QOL_Setting("five_gift_amity", ["Five Gift Amity", "NPC送礼简化"], ["Each accepted gift adds one fifth of maximum amity.", "每次送礼增加五分之一的好感上限。"], true),
+        QOL_Setting("map_auto_explore", ["Map Auto Explore", "地图自动探索"], ["Reveal the current region; disabling keeps explored areas.", "自动探索当前区域；关闭后保留已探索地图。"], false),
+        QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。"], true),
+        QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。"], true),
+        QOL_Setting("quest_refresh", ["NPC Quest Refresh", _questText.label], ["Replace the current repeatable quest with a different eligible one.", _questText.help], false),
+        QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Ride through obstacles on the Day or Night Phoenix. Walls still block movement.", "骑乘白昼凤凰或暗夜凤凰时可穿过障碍物，墙体仍会阻挡。"], false)
     ];
     ini_open("sirans_qol.ini");
     for (var _i = 0; _i < array_length(_entries); _i++) {
@@ -27,8 +48,9 @@ function QOL_Model() {
         _entry.enabled = ini_read_real("features", _entry.id, _entry.enabled) != 0;
     }
     ini_close();
-    var _s = {entries: _entries, providers: [], conflicts: [], controller: undefined, revision: 0,
-        menuIndex: -1, language: -1, menuRevision: -1, tabPage: 0, selected: 0, optionOffset: 0, groups: [], values: [],
+    var _s = {entries: _entries, questText: _questText, providers: [], conflicts: [], controller: undefined, revision: 0,
+        menuIndex: -1, language: -1, chineseFont: -1, fontLocale: -1, fontRevision: -1, menuRevision: -1,
+        tabPage: 0, selected: 0, optionOffset: 0, groups: [], values: [],
         focus: -1, focusedInput: false, hover: -1, mouseX: -1, mouseY: -1,
         tooltipRow: -1, tooltipFocus: false, tooltipAt: 0};
     variable_global_set("__SIRAN_QOL_STATE", _s);

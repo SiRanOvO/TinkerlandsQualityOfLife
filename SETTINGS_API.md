@@ -9,12 +9,12 @@ During `OnModUpdate`, check that the global exists and its `version` equals `1`,
 | Field | Meaning |
 | --- | --- |
 | `provider.id` | Stable unique string for the mod, not the name shown to players. |
-| `provider.name` | Full display name in `[English, 简体中文, 繁體中文]` order. |
+| `provider.name` | Three strings in API v1 order: English, Simplified Chinese, and the legacy Traditional Chinese slot. |
 | `provider.shortName` | Optional three-string array in the same order. Supply a compact tab label; leave a locale's entry empty to use the first three words of the full name. The tab trims to fit its available width, including names without spaces. |
 | `provider.options` | Nonempty array of switches. Each switch has a unique string `id` within the provider and three-string arrays `name` and `description` in the same language order. Descriptions appear on hover or after keyboard/controller focus dwell. |
 | `option.read` | Named GML function taking no arguments and returning the current Boolean value. |
 | `option.write` | Named GML function taking the new Boolean value and saving it in your mod's own configuration. The host reads the value back for display. |
 
-For a name you do not translate, repeat the same string in all three entries. Mods appear as separate tabs, with up to four tabs per page. When a mod registers more than six options, the host shows a scrollable list: the wheel over the list or the footer arrows move one row at a time without switching Mod tabs. No extra API field or callback is needed.
+QoL 1.1.0 displays the Simplified Chinese slot for both Chinese game locales and the English slot for every other locale. API v1 still accepts three strings. Repeat the Simplified Chinese value in the third slot when supplying a new translation. For an untranslated name, use the same string in all three slots. Mods appear as separate tabs, with up to four tabs per page. When a mod registers more than six options, the host shows a scrollable list: the wheel over the list or the footer arrows move one row at a time without switching Mod tabs. No extra API field or callback is needed.
 
 To build the isolated example package as well as the host candidate, run `python build.py --example`. The example is a separate ZIP, not part of the QoL package.

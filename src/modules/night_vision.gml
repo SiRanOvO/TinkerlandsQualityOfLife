@@ -42,26 +42,16 @@ function QOL_NV_SaveSetting(_key, _enabled) {
 }
 
 function QOL_NV_Label(_enabled, _cables, _available) {
-    var _language = "english";
-    if (variable_global_exists("__LANG_ENUM") && variable_global_exists("__ALL_LANGS__")) {
-        var _index = variable_global_get("__LANG_ENUM");
-        var _languages = variable_global_get("__ALL_LANGS__");
-        if (is_array(_languages) && is_real(_index) && _index >= 0 && _index < array_length(_languages)) {
-            _language = _languages[_index];
-        }
-    }
+    var _chinese = QOL_Language() == 1;
     if (_cables) {
         if (!_available) {
-            if (_language == "chinese_simplified") return "缆线：当前无法查看";
-            if (_language == "chinese_traditional") return "纜線：目前無法查看";
+            if (_chinese) return "缆线：当前无法查看";
             return "Cables: Cable vision unavailable";
         }
-        if (_language == "chinese_simplified") return _enabled ? "缆线：显示" : "缆线：隐藏";
-        if (_language == "chinese_traditional") return _enabled ? "纜線：顯示" : "纜線：隱藏";
+        if (_chinese) return _enabled ? "缆线：显示" : "缆线：隐藏";
         return _enabled ? "Cables: ON" : "Cables: OFF";
     }
-    if (_language == "chinese_simplified") return _enabled ? "夜视：开" : "夜视：关";
-    if (_language == "chinese_traditional") return _enabled ? "夜視：開" : "夜視：關";
+    if (_chinese) return _enabled ? "夜视：开" : "夜视：关";
     return _enabled ? "Night Vision: ON" : "Night Vision: OFF";
 }
 

@@ -31,7 +31,7 @@ function QOL_Open() {
 
 function QOL_Groups(_s) {
     var _name = "SiRan's Quality of Life Updates";
-    var _groups = [{name: [_name, "术思染的生活质量更新", "術思染的生活品質更新"], shortName: ["SiRan's QoL", "SiRan's QoL", "SiRan's QoL"], rows: _s.entries, external: false}];
+    var _groups = [{name: [_name, "术思染的生活质量更新"], shortName: ["SiRan's QoL", "SiRan's QoL"], rows: _s.entries, external: false}];
     for (var _i = 0; _i < array_length(_s.providers); _i++) {
         var _provider = _s.providers[_i];
         var _short = variable_struct_exists(_provider, "shortName") ? _provider.shortName : undefined;
@@ -195,16 +195,18 @@ function QOL_ReadInput() {
 }
 
 OnModUpdate(function() {
-    if (!instance_exists(objMenuMain)) return;
-    var _s = QOL_Model();
+    var _inMenu = instance_exists(objMenuMain);
+    if (!_inMenu && !instance_exists(MY_PLAYER)) return;
+    var _s = QOL_Model(), _language = QOL_Language();
+    if (_language == 1) QOL_EnsureChineseGlyphs(_s); else _s.chineseFont = -1;
+    if (!_inMenu) return;
     var _main = instance_find(objMenuMain, 0);
     var _controller = _main.menuController;
     if (_controller != _s.controller) QOL_InstallMenu(_s, _controller);
-    var _language = QOL_Language();
     if (_language != _s.language || _s.menuRevision != _s.revision) {
         _s.language = _language;
         _s.menuRevision = _s.revision;
-        var _title = ["Mod Settings", "模组设置", "模組設定"];
+        var _title = ["Mod Settings", "模组设置"];
         _s.entryButton.data.text = _title[_language];
         QOL_Groups(_s);
     }
