@@ -1,41 +1,49 @@
 # SiRan's Quality of Life Updates
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · **English** · [Download the latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) · [Release history](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases)
 
-**SiRan's QoL** combines six standalone Tinkerlands mods into one package. Open **Mod Settings** from the title screen to configure each feature independently. Settings save immediately and apply when you enter a world.
-
-| Feature | What it does |
-| --- | --- |
-| Target Reforge | Automatically reforge equipment at the blacksmith until you get the affix you selected or stop the process. |
-| Fisherman Table | Lets the fisherman move in with a regular Table instead of a Large Table. Other housing requirements are unchanged. |
-| Five Gift Amity | Each accepted gift adds one fifth of the maximum amity, regardless of the NPC's gift preference. Turning this off does not reset amity you have earned. |
-| Map Auto Explore | Reveals each region when you enter it. Off by default. Turning it off does not hide areas already explored. |
-| Movable Waypoints | Use a tier-nine tool to dismantle ordinary waypoints. When disabled, no new waypoints can be dismantled, but carried waypoints can still be placed and placed waypoints can still be used. |
-| Night Vision | Adds night-vision and cable-visibility controls beside the minimap. Your two in-game preferences are saved separately. |
+**SiRan’s QoL** is a collection of quality-of-life tools for Tinkerlands. Manage map pins and routes, and spend less time on repeated tasks such as reforging, gifting, and backtracking. Install one ZIP, then configure the features independently in **Mod Settings** on the title screen. Settings save automatically.
 
 ## Install or upgrade
 
-1. Download `SiRans_QoL_1.2.0.zip` from [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases). Keep it zipped and replace the previous QoL ZIP when upgrading.
-2. Place the QoL ZIP in the game's `mods` folder. If any of the six standalone packs listed above are present, remove their ZIPs from that folder.
-3. Restart the game and open **Mod Settings** from the title screen.
+1. Open the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) and download `SiRans_QoL_*.zip` under **Assets**, not GitHub’s automatically generated **Source code** archive.
+2. Exit the game and put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
+3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, and Phoenix Mount Phasing are off by default.
 
-If a standalone pack is still installed, the title screen lists the conflict and QoL suspends its gameplay features. The native singleplayer menu stays available.
+If you used any of the legacy standalone mods, remove their old ZIPs as well. If the title screen reports a conflict, QoL pauses its features until you remove the conflicting pack and restart. The game’s singleplayer menu remains available. Waypoints keep their original item ID, and first-time setup can import your old Night Vision and cable-visibility preferences.
 
-On first setup, QoL can import existing Night Vision and cable-visibility preferences. The waypoint item keeps its original identifier so carried waypoints remain usable after the upgrade. Loose waypoint drops use the game's ordinary drop behavior; the mod does not save them separately. In the reload tests, carried and placed waypoints survived, but ground drops did not.
+## Features
 
-## New in 1.2.0
+| Category | Feature | What it does |
+| --- | --- | --- |
+| Maps | **GPS** | NPC radar, boss indicators, map pins, death markers, and automatic walking. |
+| Maps | **Live map rendering** | Updates the minimap and full map when interactables are placed or removed. Always on; does not uncover fog. |
+| Maps | **Map Auto Explore** | Reveals a region when you enter it. Disabling it does not hide areas you already explored. |
+| Maps | **Movable Waypoints** | Dismantle ordinary waypoints with a tier-nine tool. Disabling this feature does not affect placing carried waypoints or using vanilla fast travel. |
+| Gear | **Target Reforge** | Choose an affix at the blacksmith and reforge automatically until it rolls or you stop. |
+| Town | **Fisherman Table** | A regular Table satisfies the fisherman’s furniture requirement. Other housing requirements are unchanged. |
+| Town | **Five Gift Amity** | Each accepted gift gives one fifth of maximum amity, regardless of gift preference. Existing amity is not reset. |
+| Town | **NPC Quest Refresh** | Click the blue arrow below the abandon button to swap the current repeatable quest for another from the base-game pool. Progress on the replaced quest is cleared. |
+| Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through non-wall obstacles such as furnaces. Walls still block them. |
+| Display | **Night Vision** | Adds separate night-vision and cable-visibility controls beside the minimap, with independently saved preferences. |
 
-**Phoenix Mount Phasing** is off by default. Enable it in **Mod Settings** to ride the Day or Night Phoenix through obstacles such as furnaces in singleplayer. Walls still block both mounts.
+## GPS quick start
 
-### Maps, quests and language
+Enable **GPS** in **Mod Settings**, enter a singleplayer world, and open the full map. The GPS panel is on the left of the full map; pins and routes can still appear on the minimap.
+
+| To… | Do this |
+| --- | --- |
+| Place or edit a pin | Select a pin type and click the map. Select a pin and hover over it to rename or delete it. Vanilla waypoints can only be renamed. |
+| Get a direction cue | Left-click a pin or entity. Active bosses also get their own direction indicator in the world view. |
+| Walk automatically | Right-click a location or pin on the full map, then close the map to start walking. Manual movement, item use, or damage stops the route. |
+| Approach an unreachable target | For a target inside an obstacle, sealed area, or fog, GPS stops at the closest safe reachable edge instead of crossing the barrier. |
+
+Routes stay within the current region. Only the latest death per island is marked, and those markers disappear when you restart the game. See the [detailed GPS guide in Simplified Chinese](GPS.md) for additional controls.
 
 QoL uses Simplified Chinese in both Chinese game locales and English in all other locales.
 
-- Live map rendering: placing or removing an interactable updates its map cell on the minimap and full map. This is always on and does not reveal unexplored terrain.
-- Enable **NPC Quest Refresh** in **Mod Settings** to show a blue circular-arrow icon centered directly below the abandon button on repeatable quests. Hover over the icon to see **Refresh Quest**. The tooltip disappears when the pointer leaves. Clicking the icon replaces this NPC’s quest with another from the native pool and clears progress on the replaced quest.
+## Documentation and support
 
-## Build and integrate
-
-- Run `python build.py` to build the release ZIP.
-- Run `python build.py --candidate --example` to build a candidate and a separate test provider ZIP.
-- See the [Mod Settings API](SETTINGS_API.md) to register a settings tab from another mod.
+- [Report an issue](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/issues): include the game version, QoL version, steps to reproduce, and a screenshot or error log if available.
+- [Build and integrate](BUILDING.md) · [Mod Settings API](SETTINGS_API.md) · [Project provenance](PROVENANCE.md)
+- Version-by-version notes are published only on [GitHub Releases](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases).

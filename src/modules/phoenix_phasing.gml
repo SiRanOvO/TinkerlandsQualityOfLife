@@ -1,14 +1,23 @@
-// The player physics step advances phyX/phyY directly while collides is false.
-// Filter that displacement against wall tiles without altering any world object.
+function QOL_PhaseRiding(_p) {
+    if (!_p.onMount || (_p.mountID != E_MOUNTS.day_phoenix && _p.mountID != E_MOUNTS.night_phoenix)) return false;
+    var _s = global.__QOL_Phase;
+    return _s.setting.enabled && array_length(_s.model.conflicts) == 0 && !_s.online();
+}
+
+function QOL_PhaseWall(_i, _j) {
+    var _s = global.__QOL_Phase;
+    var _id = _s.getID(_i, _j);
+    return _s.isWall(_id) || (_id > 0 && variable_global_get("__DB_INTERACTABLE")[_id][E_INTERACTABLE_DATA.object] == _s.highWall);
+}
+
+// Filter the displacement made while collides is false against wall tiles.
 function QOL_PhaseBlocked(_s, _x, _y) {
     var _left = floor((_x + _s.left) / 16), _right = floor((_x + _s.right) / 16);
     var _top = floor((_y + _s.top) / 16), _bottom = floor((_y + _s.bottom) / 16);
     if (_left < 0 || _top < 0 || _right >= _s.cols || _bottom >= _s.rows) return true;
     for (var _j = _top; _j <= _bottom; _j++) {
         for (var _i = _left; _i <= _right; _i++) {
-            var _id = _s.getID(_i, _j);
-            if (_s.isWall(_id)) return true;
-            if (_id > 0 && variable_global_get("__DB_INTERACTABLE")[_id][E_INTERACTABLE_DATA.object] == _s.highWall) return true;
+            if (QOL_PhaseWall(_i, _j)) return true;
         }
     }
     return false;
@@ -32,9 +41,20 @@ function QOL_PhaseFinish(_s) {
 }
 
 OnModLoad(function() {
+    var _model = QOL_Model(), _setting = undefined;
+    for (var _i = 0; _i < array_length(_model.entries); _i++) {
+        if (_model.entries[_i].id == "phoenix_phasing") { _setting = _model.entries[_i]; break; }
+    }
+    // Native player movement temporarily uses the foot mask, even mounted.
+    // The visible rider's tall bbox would seal one-tile passages by mistake.
+    var _mask = asset_get_index("sprBasePlayerCollisionMask");
+    var _ox = sprite_get_xoffset(_mask), _oy = sprite_get_yoffset(_mask);
     global.__QOL_Phase = {player: noone, getID: method(undefined, asset_get_index("world_get_interactable_id_ij")),
         isWall: method(undefined, asset_get_index("world_interactable_is_wall")),
-        online: method(undefined, asset_get_index("net_is_connected")), highWall: asset_get_index("objInteractableHighWall")};
+        online: method(undefined, asset_get_index("net_is_connected")), highWall: asset_get_index("objInteractableHighWall"),
+        model: _model, setting: _setting,
+        left: sprite_get_bbox_left(_mask) - _ox, top: sprite_get_bbox_top(_mask) - _oy,
+        right: sprite_get_bbox_right(_mask) - _ox + 1, bottom: sprite_get_bbox_bottom(_mask) - _oy + 1};
 });
 
 OnModUpdate(function() {
@@ -44,14 +64,11 @@ OnModUpdate(function() {
         _s.player.collides = true;
     }
     _s.player = noone;
-    if (!instance_exists(_p) || !_p.onMount || !QOL_Enabled("phoenix_phasing") || _s.online()) return;
-    if (_p.mountID != E_MOUNTS.day_phoenix && _p.mountID != E_MOUNTS.night_phoenix) return;
+    if (!instance_exists(_p) || !QOL_PhaseRiding(_p)) return;
     if (!_p.collides || !MINIMAP.initialized || !surface_exists(MINIMAP.surfaceWorld)) return;
     _s.player = _p;
     _s.region = _p.netRegion;
     _s.x = _p.phyX; _s.y = _p.phyY;
-    _s.left = _p.bbox_left - _p.x; _s.right = _p.bbox_right - _p.x;
-    _s.top = _p.bbox_top - _p.y; _s.bottom = _p.bbox_bottom - _p.y;
     _s.cols = surface_get_width(MINIMAP.surfaceWorld); _s.rows = surface_get_height(MINIMAP.surfaceWorld);
     _p.collides = false;
 });

@@ -97,10 +97,6 @@ function QOL_Action(_s, _control) {
         _s.focus = 0;
         return;
     }
-    if (_control.kind == "options") {
-        QOL_ScrollOptions(_s, _control.index);
-        return;
-    }
     var _index = _control.index;
     var _group = _s.groups[_s.selected];
     var _row = _group.rows[_index];
@@ -132,6 +128,22 @@ function QOL_Step(_s, _layout, _input) {
         return;
     }
     if (_input.move != 0) {
+        if (_s.focusedInput && _s.focus >= 0 && _s.focus < _count && _controls[_s.focus].kind == "row") {
+            var _next = _controls[_s.focus].index + _input.move;
+            var _rows = array_length(_s.groups[_s.selected].rows);
+            if (_next >= 0 && _next < _rows && (_next < _s.optionOffset || _next >= _s.optionOffset + 6)) {
+                QOL_ScrollOptions(_s, _input.move);
+                var _newControls = QOL_Layout(_s).controls;
+                for (var _i = 0; _i < array_length(_newControls); _i++) {
+                    if (_newControls[_i].kind == "row" && _newControls[_i].index == _next) { _s.focus = _i; break; }
+                }
+                _s.focusedInput = true;
+                _s.tooltipRow = _next;
+                _s.tooltipFocus = true;
+                _s.tooltipAt = _input.now;
+                return;
+            }
+        }
         _s.focusedInput = true;
         for (var _i = 0; _i < _count; _i++) {
             _s.focus = _s.focus < 0 ? (_input.move > 0 ? 0 : _count - 1) : (_s.focus + _input.move + _count) mod _count;

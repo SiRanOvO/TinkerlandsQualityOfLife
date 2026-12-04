@@ -34,12 +34,6 @@ function QOL_Layout(_s) {
         var _row = QOL_Control("row", _rowStart + _i, _x + 14 * _z, _y + (110 + 24 * _i) * _z, _w - 28 * _z, 23 * _z);
         array_push(_items, _row);
     }
-    if (_rows > 6) {
-        var _left = QOL_Control("options", -1, _x + 16 * _z, _y + 278 * _z, 24 * _z, 20 * _z, _rowStart > 0);
-        var _right = QOL_Control("options", 1, _x + 96 * _z, _y + 278 * _z, 24 * _z, 20 * _z, _rowStart < QOL_MaxOptionOffset(_group));
-        array_push(_items, _left);
-        array_push(_items, _right);
-    }
     var _back = QOL_Control("back", 0, _x + (_w - 92 * _z) / 2, _y + 277 * _z, 92 * _z, 23 * _z);
     array_push(_items, _back);
     var _viewport = QOL_Control("viewport", 0, _x + 14 * _z, _y + 110 * _z, _w - 28 * _z, 144 * _z);
@@ -149,10 +143,6 @@ function QOL_Draw(_s, _l) {
     GUI.DrawContainer(_x, _y + 72 * _z, _w, 237 * _z, _container, _z, false);
     var _title = QOL_Fit(_group.name[_language], _z * 1.55, _w - 38 * _z);
     GUI.DrawText(_x + 18 * _z, _y + 92 * _z, _title, 4, _accent, 1, _z * 1.55);
-    if (array_length(_group.rows) > 6) {
-        var _range = string(_s.optionOffset + 1) + "-" + string(_s.optionOffset + 6) + " / " + string(array_length(_group.rows));
-        GUI.DrawText(_x + 68 * _z, _y + 288 * _z, _range, 5, _muted, 1, _z);
-    }
     var _tooltip = undefined;
     var _controls = _l.controls;
     for (var _i = 0; _i < array_length(_controls); _i++) {

@@ -1,12 +1,14 @@
 """Package QoL and, on request, the independent settings API example."""
 import argparse
+import base64
+import hashlib
 import json
 from pathlib import Path
 import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
 
@@ -35,23 +37,42 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--example', action='store_true')
     parser.add_argument('--candidate', action='store_true', help='Build a candidate under verification/')
+    parser.add_argument('--native-library', type=Path, help='Embed the compiled Windows x64 GPS route planner')
     args = parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
         raise ValueError('VERSION must be x.x.x')
     output = ROOT / 'verification' if args.candidate else ROOT
     output.mkdir(exist_ok=True)
     modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity',
-               'map_auto_explore', 'movable_waypoints', 'night_vision', 'live_map', 'quest_refresh', 'phoenix_phasing')
+               'map_auto_explore', 'movable_waypoints', 'night_vision', 'live_map', 'quest_refresh', 'phoenix_phasing',
+               'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk')
     source = ROOT / 'src'
     item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
     names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
     script = '\n'.join((source / name).read_text(encoding='utf-8') for name in names)
+    if args.native_library:
+        library = args.native_library.read_bytes()
+        pe_offset = int.from_bytes(library[60:64], 'little')
+        pe = library[pe_offset:pe_offset + 24]
+        if library[:2] != b'MZ' or pe[:6] != b'PE\0\0\x64\x86' or len(pe) != 24 or (pe[23] & 0x20) == 0:
+            raise ValueError('--native-library must be a Windows x64 DLL')
+        bridge = (source / 'modules/gps_walk_native.gml').read_text(encoding='utf-8')
+        digest = hashlib.sha1(library).hexdigest()
+        bridge = bridge.replace('@QOL_ROUTE_CACHE_NAME@', f'sirans_qol_route_{digest[:16]}.dll')
+        bridge = bridge.replace('@QOL_ROUTE_SHA1@', digest)
+        bridge = bridge.replace('@QOL_ROUTE_BINARY@', base64.b64encode(library).decode('ascii'))
+        script = bridge + '\n' + script
+    script = script.replace('@GPS_NATIVE_ENABLED@', 'true' if args.native_library else 'false')
     script = script.replace('@VERSION@', VERSION).replace('@ITEM_KEY@', item['key'])
     # The native atlas can omit Simplified Chinese glyphs in a Traditional Chinese game.
     glyphs = ''.join(sorted(char for char in set(script) if ord(char) >= 128))
     script = script.replace('@CHINESE_GLYPHS@', glyphs)
     suffix = '_candidate' if args.candidate else ''
     label = ' candidate' if args.candidate else ''
+    if args.native_library:
+        if args.candidate:
+            suffix = '_native' + suffix
+        label = ' Windows native' + label
     print(write_package(output / f'SiRans_QoL_{VERSION}{suffix}.zip', 'SiRansQoL@main', 64270,
                         script, f"SiRan's Quality of Life Updates {VERSION}{label}", item))
     if args.example:

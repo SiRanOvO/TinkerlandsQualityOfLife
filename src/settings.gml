@@ -40,7 +40,8 @@ function QOL_Model() {
         QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。"], true),
         QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。"], true),
         QOL_Setting("quest_refresh", ["NPC Quest Refresh", _questText.label], ["Replace the current repeatable quest with a different eligible one.", _questText.help], false),
-        QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Ride through obstacles on the Day or Night Phoenix. Walls still block movement.", "骑乘白昼凤凰或暗夜凤凰时可穿过障碍物，墙体仍会阻挡。"], false)
+        QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Ride through obstacles on the Day or Night Phoenix. Walls still block movement.", "骑乘白昼凤凰或暗夜凤凰时可穿过障碍物，墙体仍会阻挡。"], false),
+        QOL_Setting("gps", ["GPS", "GPS"], ["Track entities, place map pins and navigate to one selected target.", "显示实体雷达、管理地图标记，并指引前往一个选中目标。"], false)
     ];
     ini_open("sirans_qol.ini");
     for (var _i = 0; _i < array_length(_entries); _i++) {
