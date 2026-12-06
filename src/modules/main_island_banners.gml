@@ -1,0 +1,136 @@
+function QOL_MB_IslandRegion(_world, _region) {
+    return _region == 0 || (_region == 2 && _world.hasCaves);
+}
+
+function QOL_MB_BannerCatalog() {
+    var _objects = variable_global_get("__DB_INTERACTABLE"), _mobs = variable_global_get("__DB_MOB");
+    var _data = variable_global_get("__STR_E_INTERACTABLE_DATA"), _mobData = variable_global_get("__STR_E_MOB_DATA");
+    var _catalog = array_create(array_length(_objects));
+    for (var _i = 1; _i < array_length(_objects); _i++) {
+        var _row = _objects[_i];
+        if (!is_array(_row) || _row[_data.object] != objInteractableBanner) continue;
+        var _references = _row[_data.ref_mob];
+        if (!is_array(_references)) continue;
+        var _matching = [];
+        for (var _n = 0; _n < array_length(_references); _n++) {
+            var _id = _references[_n][0];
+            if (!_mobs[_id][_mobData.is_critter]) array_push(_matching, _id);
+        }
+        if (array_length(_matching) > 0) _catalog[_i] = _matching;
+    }
+    return _catalog;
+}
+
+function QOL_MB_ScanRegion(_s, _ids, _cells, _banned) {
+    var _slots = array_length(_s.catalog);
+    if (@GPS_NATIVE_ENABLED@) {
+        if (QOL_GPS_NativeFunction() >= 0) {
+            var _index = variable_global_get("__QOLNativeIndex");
+            var _counts = buffer_create(_slots * 4, buffer_fixed, 1);
+            buffer_fill(_counts, 0, buffer_u32, 0, _slots * 4);
+            var _input = QOL_GPS_NativeAddress(_index, _ids);
+            var _output = QOL_GPS_NativeAddress(_index, _counts);
+            var _ok = external_call(_index.countInteractables, _input + " " + _output, _cells, _slots) == 1;
+            if (_ok) for (var _id = 1; _id < _slots; _id++) {
+                if (is_array(_s.catalog[_id]) && buffer_peek(_counts, _id * 4, buffer_u32) != 0) {
+                    QOL_MB_MarkMobs(_banned, _s.catalog[_id]);
+                }
+            }
+            buffer_delete(_counts);
+            if (_ok) return;
+        }
+    }
+    var _seen = array_create(_slots, false);
+    for (var _n = 0; _n < _cells; _n++) {
+        var _id = buffer_peek(_ids, _n * 2, buffer_u16);
+        if (_id == 0 || _id >= _slots || _seen[_id]) continue;
+        _seen[_id] = true;
+        if (is_array(_s.catalog[_id])) QOL_MB_MarkMobs(_banned, _s.catalog[_id]);
+    }
+}
+
+function QOL_MB_MarkMobs(_banned, _mobs) {
+    for (var _n = 0; _n < array_length(_mobs); _n++) variable_struct_set(_banned, string(_mobs[_n]), true);
+}
+
+function QOL_MB_Refresh(_s, _world) {
+    var _buffers = variable_global_get("WORLD_BUFFER_INTERACTABLE_ID");
+    var _surface = _buffers[0];
+    var _caves = _world.hasCaves ? _buffers[2] : undefined;
+    var _newIsland = _s.world != _world || _s.islandId != _world.islandID || _s.islandName != _world.name
+        || _s.surface != _surface || _s.caves != _caves;
+    if (!_s.dirty && !_s.savedDirty && !_newIsland) return;
+    if (_s.savedDirty || _newIsland) {
+        var _scope = QOL_MB_SaveScope(_s, _world);
+        _s.savedBanned = QOL_MB_ReadOtherIslands(_s, _scope);
+        _s.root = _scope.root;
+        _s.slot = _scope.slot;
+        _s.savedDirty = false;
+    }
+    var _banned = {};
+    QOL_MB_MergeBanned(_banned, _s.savedBanned);
+    var _r = _world.regions[0];
+    QOL_MB_ScanRegion(_s, _surface, _r.width * _r.height, _banned);
+    if (!is_undefined(_caves)) {
+        var _r = _world.regions[2];
+        QOL_MB_ScanRegion(_s, _caves, _r.width * _r.height, _banned);
+    }
+    _s.banned = _banned;
+    _s.world = _world;
+    _s.islandId = _world.islandID;
+    _s.islandName = _world.name;
+    _s.surface = _surface;
+    _s.caves = _caves;
+    _s.dirty = false;
+}
+
+function QOL_MB_Invalidate(_id) {
+    if (!variable_global_exists("__QOL_MainBanners")) return;
+    var _s = variable_global_get("__QOL_MainBanners");
+    if (is_numeric(_id) && _id > 0 && _id < array_length(_s.catalog) && is_array(_s.catalog[_id])) _s.dirty = true;
+}
+
+function QOL_MB_NaturalCandidate(_i, _j, _region, _player, _arg4, _arg5) {
+    var _s = variable_global_get("__QOL_MainBanners");
+    var _mob = _s.nativeCandidate(_i, _j, _region, _player, _arg4, _arg5);
+    if (is_undefined(_mob) || !QOL_Enabled("main_island_banners") || _s.online()) return _mob;
+    var _world = variable_global_get("__WORLD_INFORMATION_STRUCT");
+    if (!QOL_MB_IslandRegion(_world, _region)) return _mob;
+    QOL_MB_Refresh(_s, _world);
+    if (variable_struct_exists(_s.banned, string(_mob))) return undefined;
+    return _mob;
+}
+
+OnInteractableCreate(function(_id, _i, _j) { QOL_MB_Invalidate(_id); });
+OnInteractableDestroy(function(_id, _i, _j) { QOL_MB_Invalidate(_id); });
+OnWorldGenerationEnd(function() {
+    if (!variable_global_exists("__QOL_MainBanners")) return;
+    var _s = variable_global_get("__QOL_MainBanners");
+    _s.savedDirty = true;
+});
+
+OnModUpdate(function() {
+    if (!QOL_Enabled("main_island_banners") || !instance_exists(MY_PLAYER) || !MINIMAP.initialized) return;
+    var _world = variable_global_get("__WORLD_INFORMATION_STRUCT");
+    if (!QOL_MB_IslandRegion(_world, _world.currentRegion)) return;
+    if (!variable_global_exists("__QOL_MainBanners")) {
+        var _s = {catalog: QOL_MB_BannerCatalog(), online: method(undefined, asset_get_index("net_is_connected")),
+            director: undefined, nativeCandidate: undefined, dirty: true, world: undefined,
+            islandId: undefined, islandName: undefined, surface: undefined, caves: undefined, banned: {},
+            root: "", slot: "", savedDirty: true, savedBanned: {}};
+        // A named Apollo function is a mod-local script ID; native YYC needs a callback value.
+        _s.hook = function(_i, _j, _region, _player, _arg4, _arg5) {
+            return QOL_MB_NaturalCandidate(_i, _j, _region, _player, _arg4, _arg5);
+        };
+        variable_global_set("__QOL_MainBanners", _s);
+    }
+    var _s = variable_global_get("__QOL_MainBanners");
+    if (_s.online()) return;
+    QOL_MB_Refresh(_s, _world);
+    var _director = ENEMY_DIRECTOR;
+    if (_s.director == _director) return;
+    if (!is_undefined(_s.director) && _s.director.get_mob == _s.hook) _s.director.get_mob = _s.nativeCandidate;
+    _s.director = _director;
+    _s.nativeCandidate = _director.get_mob;
+    _director.get_mob = _s.hook;
+});

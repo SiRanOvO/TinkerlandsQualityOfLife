@@ -290,7 +290,18 @@ function QOL_NV_Draw(_s) {
     draw_set_alpha(_oldAlpha);
 }
 
-function QOL_NV_DrawIcon(_r, _icon, _scale, _enabled) {
+function QOL_NV_DrawSplitIconLayer(_icon, _width, _height, _x, _y, _scale, _colour, _bright, _dim) {
+    // Split source pixels along the rising diagonal, without blending one half over the other.
+    for (var _row = 0; _row < _height; _row++) {
+        var _cut = round(_width * (1 - (_row + 0.5) / _height));
+        var _dstY = _y + _row * _scale;
+        if (_cut > 0) draw_sprite_part_ext(_icon, 0, 0, _row, _cut, 1, _x, _dstY, _scale, _scale, _colour, _bright);
+        if (_cut < _width) draw_sprite_part_ext(_icon, 0, _cut, _row, _width - _cut, 1,
+            _x + _cut * _scale, _dstY, _scale, _scale, _colour, _dim);
+    }
+}
+
+function QOL_NV_DrawIcon(_r, _icon, _scale, _enabled, _diagonal = false) {
     var _iw = sprite_get_width(_icon);
     var _ih = sprite_get_height(_icon);
     var _iconScale = 16 * _scale / max(_iw, _ih);
@@ -298,6 +309,14 @@ function QOL_NV_DrawIcon(_r, _icon, _scale, _enabled) {
     var _iy = round((_r[1] + _r[3] - _ih * _iconScale) / 2 + sprite_get_yoffset(_icon) * _iconScale);
     var _shadow = make_color_rgb(24, 15, 30);
     var _shadowOffset = max(1, round(_scale));
+    if (_diagonal) {
+        var _left = _ix - sprite_get_xoffset(_icon) * _iconScale;
+        var _top = _iy - sprite_get_yoffset(_icon) * _iconScale;
+        QOL_NV_DrawSplitIconLayer(_icon, _iw, _ih, _left + _shadowOffset, _top + _shadowOffset,
+            _iconScale, _shadow, 0.7, 0.4);
+        QOL_NV_DrawSplitIconLayer(_icon, _iw, _ih, _left, _top, _iconScale, c_white, 1, 0.55);
+        return;
+    }
     draw_sprite_ext(_icon, 0, _ix + _shadowOffset, _iy + _shadowOffset,
         _iconScale, _iconScale, 0, _shadow, _enabled ? 0.7 : 0.4);
     draw_sprite_ext(_icon, 0, _ix, _iy, _iconScale, _iconScale, 0, c_white, _enabled ? 1 : 0.55);

@@ -21,8 +21,11 @@ function QOL_GPS_NativeFunction() {
                     _function = external_define(_file, "qol_route_world", dll_cdecl, ty_string, 4, ty_string, ty_string, ty_string, ty_string);
                     var _prepare = external_define(_file, "qol_route_prepare", dll_cdecl, ty_string, 2, ty_string, ty_string);
                     var _find = external_define(_file, "qol_route_query", dll_cdecl, ty_string, 2, ty_real, ty_string);
+                    var _countInteractables = external_define(_file, "qol_count_interactables", dll_cdecl, ty_real, 3, ty_string, ty_real, ty_real);
+                    var _bannerSaveBinary = external_define(_file, "qol_banner_save_binary", dll_cdecl, ty_real, 2, ty_string, ty_real);
                     variable_global_set("__QOLNativeIndex", {prepare: _prepare, find: _find, world: undefined,
-                        region: -1, grid: -1, ready: false, cast: buffer_create(8, buffer_fixed, 1)});
+                        region: -1, grid: -1, ready: false, cast: buffer_create(8, buffer_fixed, 1), countInteractables: _countInteractables,
+                        bannerSaveBinary: _bannerSaveBinary});
                     show_debug_message("QoL GPS: Windows native planner loaded");
                 }
             }

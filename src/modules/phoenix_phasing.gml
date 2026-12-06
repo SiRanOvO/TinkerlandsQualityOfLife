@@ -6,8 +6,9 @@ function QOL_PhaseRiding(_p) {
 
 function QOL_PhaseWall(_i, _j) {
     var _s = global.__QOL_Phase;
+    // HighWall is also the render class for non-solid vegetation such as seagrass.
     var _id = _s.getID(_i, _j);
-    return _s.isWall(_id) || (_id > 0 && variable_global_get("__DB_INTERACTABLE")[_id][E_INTERACTABLE_DATA.object] == _s.highWall);
+    return _s.isWall(_id);
 }
 
 // Filter the displacement made while collides is false against wall tiles.
@@ -51,7 +52,7 @@ OnModLoad(function() {
     var _ox = sprite_get_xoffset(_mask), _oy = sprite_get_yoffset(_mask);
     global.__QOL_Phase = {player: noone, getID: method(undefined, asset_get_index("world_get_interactable_id_ij")),
         isWall: method(undefined, asset_get_index("world_interactable_is_wall")),
-        online: method(undefined, asset_get_index("net_is_connected")), highWall: asset_get_index("objInteractableHighWall"),
+        online: method(undefined, asset_get_index("net_is_connected")),
         model: _model, setting: _setting,
         left: sprite_get_bbox_left(_mask) - _ox, top: sprite_get_bbox_top(_mask) - _oy,
         right: sprite_get_bbox_right(_mask) - _ox + 1, bottom: sprite_get_bbox_bottom(_mask) - _oy + 1};

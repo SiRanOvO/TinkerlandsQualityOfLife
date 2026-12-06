@@ -21,7 +21,7 @@ function QOL_GPS_WalkTerrain() {
     if (variable_global_exists("__QOL_GPS_TERRAIN")) return variable_global_get("__QOL_GPS_TERRAIN");
     var _db = variable_global_get("__DB_INTERACTABLE"), _f = variable_global_get("__STR_E_INTERACTABLE_DATA");
     var _wall = method(undefined, asset_get_index("world_interactable_is_wall"));
-    var _highWall = asset_get_index("objInteractableHighWall"), _door = asset_get_index("objInteractableDoor");
+    var _door = asset_get_index("objInteractableDoor");
     var _count = array_length(_db), _types = array_create(65536, 0), _encoded = buffer_create(_count, buffer_fixed, 1);
     for (var _id = 1; _id < _count; _id++) {
         var _row = _db[_id];
@@ -32,7 +32,7 @@ function QOL_GPS_WalkTerrain() {
             var _key = _row[_f.lock_item], _script = _row[_f.cs_oninteractableinteract];
             _type = _row[_f.can_player_interact] && (is_undefined(_key) || _key <= 0)
                 && (is_undefined(_script) || _script == "undefined") ? 2 : 1;
-        } else if (_object == _highWall || _wall(_id)) _type = 1;
+        } else if (_wall(_id)) _type = 1;
         _types[_id] = _type;
         buffer_poke(_encoded, _id, buffer_u8, _type);
     }

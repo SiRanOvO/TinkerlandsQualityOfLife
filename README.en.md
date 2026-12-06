@@ -8,7 +8,7 @@
 
 1. Open the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) and download `SiRans_QoL_*.zip` under **Assets**, not GitHub’s automatically generated **Source code** archive.
 2. Exit the game and put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
-3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, and Phoenix Mount Phasing are off by default.
+3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, Phoenix Mount Phasing, and Auto Pickup Range Adjustment are off by default.
 
 If you used any of the legacy standalone mods, remove their old ZIPs as well. If the title screen reports a conflict, QoL pauses its features until you remove the conflicting pack and restart. The game’s singleplayer menu remains available. Waypoints keep their original item ID, and first-time setup can import your old Night Vision and cable-visibility preferences.
 
@@ -25,6 +25,8 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Town | **Five Gift Amity** | Each accepted gift gives one fifth of maximum amity, regardless of gift preference. Existing amity is not reset. |
 | Town | **NPC Quest Refresh** | Click the blue arrow below the abandon button to swap the current repeatable quest for another from the base-game pool. Progress on the replaced quest is cleared. |
 | Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through non-wall obstacles such as furnaces. Walls still block them. |
+| Loot | **Auto Pickup Range Adjustment** | In singleplayer, click the backpack beside the minimap to cycle between the whole game view, within 1.5 tiles of the player, and no auto pickup. The mode is saved; disabling the feature in Mod Settings restores vanilla pickup. |
+| Mobs | **Banner Range Adjustment** | In singleplayer, a monster banner on any island blocks matching natural spawns across all islands in the same save, without affecting statues. Removing the last matching banner in the save restores vanilla spawning. On by default. |
 | Display | **Night Vision** | Adds separate night-vision and cable-visibility controls beside the minimap, with independently saved preferences. |
 
 ## GPS quick start

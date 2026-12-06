@@ -78,6 +78,9 @@ static const void *span(const char **src, size_t size) {
     return (const void *)p;
 }
 
+#include "qol_interactable_counts.h"
+#include "qol_banner_save.h"
+
 static void release(void) {
     for (int i = 0; i < MODE_COUNT; ++i) {
         Graph *g = &index_data.graphs[i];
