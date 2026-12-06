@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [下载最新版本](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) · [历史版本与更新日志](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases)
 
-**SiRan’s QoL** 是一套面向 Tinkerlands 的生活质量模组：在地图上管理标记和自动寻路，减少重铸、送礼、跑图等重复操作。安装一个 ZIP，即可从主菜单的「模组设置」独立开关各项功能。设置修改后自动保存。
+**SiRan’s QoL** 是一套持续扩充的 Tinkerlands 便利功能，减少重复操作，让探索和日常游玩更顺手。可在模组设置中按需启用可选功能。
 
 ## 安装与更新
 

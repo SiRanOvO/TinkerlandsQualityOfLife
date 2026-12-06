@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [Download the latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) · [Release history](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases)
 
-**SiRan’s QoL** is a collection of quality-of-life tools for Tinkerlands. Manage map pins and routes, and spend less time on repeated tasks such as reforging, gifting, and backtracking. Install one ZIP, then configure the features independently in **Mod Settings** on the title screen. Settings save automatically.
+**SiRan’s QoL** is a growing collection of quality-of-life improvements for Tinkerlands that reduces repetitive tasks and makes exploration and everyday play smoother. Enable optional features in Mod Settings.
 
 ## Install or upgrade
 
