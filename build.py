@@ -8,7 +8,7 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.4.0'
+VERSION = '1.5.0'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
 
@@ -38,6 +38,7 @@ def main():
     parser.add_argument('--example', action='store_true')
     parser.add_argument('--candidate', action='store_true', help='Build a candidate under verification/')
     parser.add_argument('--native-library', type=Path, help='Embed the compiled Windows x64 GPS route planner')
+    parser.add_argument('--discovery-library', type=Path, help='Embed the compiled Windows x64 discovery and fuel bridge')
     args = parser.parse_args()
     if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
         raise ValueError('VERSION must be x.x.x')
@@ -45,7 +46,8 @@ def main():
     output.mkdir(exist_ok=True)
     modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity',
                'map_auto_explore', 'movable_waypoints', 'night_vision', 'auto_pickup', 'live_map', 'quest_refresh', 'phoenix_phasing',
-               'banner_save', 'main_island_banners', 'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk')
+               'banner_save', 'main_island_banners', 'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk',
+               'chest_fuel', 'discovery_native', 'discovery_locations', 'discovery_codex')
     source = ROOT / 'src'
     item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
     names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
@@ -63,6 +65,17 @@ def main():
         bridge = bridge.replace('@QOL_ROUTE_BINARY@', base64.b64encode(library).decode('ascii'))
         script = bridge + '\n' + script
     script = script.replace('@GPS_NATIVE_ENABLED@', 'true' if args.native_library else 'false')
+    discovery = args.discovery_library.read_bytes() if args.discovery_library else b''
+    if args.discovery_library:
+        pe_offset = int.from_bytes(discovery[60:64], 'little')
+        pe = discovery[pe_offset:pe_offset + 24]
+        if discovery[:2] != b'MZ' or pe[:6] != b'PE\0\0\x64\x86' or len(pe) != 24 or (pe[23] & 0x20) == 0:
+            raise ValueError('--discovery-library must be a Windows x64 DLL')
+    digest = hashlib.sha1(discovery).hexdigest()
+    script = (script.replace('@QOL_DISCOVERY_NATIVE@', 'true' if discovery else 'false')
+              .replace('@QOL_DISCOVERY_SHA1@', digest)
+              .replace('@QOL_DISCOVERY_DLL@', f'sirans_qol_discovery_{digest[:16]}.dll')
+              .replace('@QOL_DISCOVERY_BINARY@', base64.b64encode(discovery).decode('ascii')))
     script = script.replace('@VERSION@', VERSION).replace('@ITEM_KEY@', item['key'])
     # The native atlas can omit Simplified Chinese glyphs in a Traditional Chinese game.
     glyphs = ''.join(sorted(char for char in set(script) if ord(char) >= 128))

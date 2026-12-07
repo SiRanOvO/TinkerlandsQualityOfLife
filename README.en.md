@@ -27,7 +27,11 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through non-wall obstacles such as furnaces. Walls still block them. |
 | Loot | **Auto Pickup Range Adjustment** | In singleplayer, click the backpack beside the minimap to cycle between the whole game view, within 1.5 tiles of the player, and no auto pickup. The mode is saved; disabling the feature in Mod Settings restores vanilla pickup. |
 | Mobs | **Banner Range Adjustment** | In singleplayer, a monster banner on any island blocks matching natural spawns across all islands in the same save, without affecting statues. Removing the last matching banner in the save restores vanilla spawning. On by default. |
+| Codex | **Undiscovered Previews** | Fades the original art behind silhouettes in the vanilla Codex, island collection rewards and crafting stations. Keeps entries locked and shows verified locations for undiscovered enemies, NPCs, fish and items. Always on. |
+| Fuel | **Fuel Machine Chest Supply** | If the backpack cannot cover a connected statue's cost, the Fuel Machine checks all unlocked storage chests within three tiles, including regular, big, and Astral chests. The shared Astral inventory counts once. The machine uses only the Monster Fuel required if there is enough in total. On by default; can be turned off in Mod Settings. |
 | Display | **Night Vision** | Adds separate night-vision and cable-visibility controls beside the minimap, with independently saved preferences. |
+
+The Windows drawing and chest-supply bridge verifies the running game build. It supports Steam public build `27119567` and leaves the original behavior intact on unmatched builds.
 
 ## GPS quick start
 

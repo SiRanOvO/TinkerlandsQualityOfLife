@@ -5,10 +5,11 @@ From the repository root:
 
 ```text
 gcc -O3 -DNDEBUG -Wall -Wextra -shared -s native/qol_route.c native/qol_route_index.c -o qol_route.dll
-python -B build.py --native-library qol_route.dll
+gcc -O3 -DNDEBUG -Wall -Wextra -shared -s native/qol_game_calls.c native/qol_preview.c native/qol_chest_fuel.c native/qol_chest_fuel_entry.S -o qol_discovery.dll
+python -B build.py --native-library qol_route.dll --discovery-library qol_discovery.dll
 ```
 
-The result is `SiRans_QoL_<version>.zip`. The Windows x64 route planner is embedded in that single package. If it cannot be loaded, QoL uses its script planner. A script-only development build can be produced with `python -B build.py --candidate`. To build the independent settings test provider, add `--example`.
+The result is `SiRans_QoL_<version>.zip`. Both Windows x64 libraries are embedded in that package. If the route library cannot be loaded, QoL uses its script planner. The visual and fuel bridge checks the running game and its original call targets before enabling the relevant hooks; unsupported executables keep native rendering and native fuel only. It does not edit the Steam game files. A script-only development build can be produced with `python -B build.py --candidate`. To build the independent settings test provider, add `--example`.
 
 Native smoke tests:
 
