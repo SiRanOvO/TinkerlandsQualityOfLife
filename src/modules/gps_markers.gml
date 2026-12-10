@@ -4,10 +4,19 @@ function QOL_GPS_NativeKey(_m) {
 }
 
 function QOL_GPS_NativeEdit(_s, _key, _create = false) {
-    for (var _i = 0; _i < array_length(_s.nativeEdits); _i++) if (_s.nativeEdits[_i].key == _key) return _s.nativeEdits[_i];
-    if (!_create) return undefined;
-    var _edit = {key: _key, name: "", hidden: false};
+    if (!_create && array_length(_s.nativeEdits) == 0) return undefined;
+    if (is_undefined(_s.editLookup)) {
+        _s.editLookup = {};
+        for (var _i = 0; _i < array_length(_s.nativeEdits); _i++) {
+            var _saved = _s.nativeEdits[_i];
+            if (!variable_struct_exists(_s.editLookup, _saved.key)) variable_struct_set(_s.editLookup, _saved.key, _saved);
+        }
+    }
+    var _edit = variable_struct_get(_s.editLookup, _key);
+    if (!is_undefined(_edit) || !_create) return _edit;
+    _edit = {key: _key, name: "", hidden: false};
     array_push(_s.nativeEdits, _edit);
+    variable_struct_set(_s.editLookup, _key, _edit);
     return _edit;
 }
 
@@ -41,6 +50,7 @@ function QOL_GPS_RenameSelected(_s) {
             var _death = QOL_GPS_DeathPin(_s);
             if (is_undefined(_death) || _death.uid != _data.uid) return;
             _death.name = _name;
+            _s.markerRevision++;
             if (!is_undefined(_s.selected) && _s.selected.uid == _death.uid) _s.selected.name = _name;
         } else if (_data.category == 3) {
             for (var _i = 0; _i < array_length(_s.pins); _i++) if (_s.pins[_i].uid == _data.uid) {

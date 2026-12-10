@@ -81,15 +81,15 @@ function QOL_GPS_WalkRefine(_w, _path) {
 }
 
 // The general planner can handle temporary blocked edges or run without a DLL.
-function QOL_GPS_WalkFinish(_w, _path) {
+function QOL_GPS_WalkFinish(_w, _path, _goalX, _goalY) {
     if (!_w.allowClosest || array_length(_path) == 0) return _path;
     var _last = _path[array_length(_path) - 1];
     var _i = floor(_last[0] / 16), _j = floor(_last[1] / 16);
-    if (_i == _w.goalI && _j == _w.goalJ) return _path;
-    var _best = point_distance(_last[0], _last[1], _w.goalX, _w.goalY), _edge = _last;
+    if (_i == floor(_goalX / 16) && _j == floor(_goalY / 16)) return _path;
+    var _best = point_distance(_last[0], _last[1], _goalX, _goalY), _edge = _last;
     var _left = _i * 16, _top = _j * 16;
     for (var _y = _top; _y < _top + 16; _y++) for (var _x = _left; _x < _left + 16; _x++) {
-        var _distance = point_distance(_x, _y, _w.goalX, _w.goalY);
+        var _distance = point_distance(_x, _y, _goalX, _goalY);
         if (_distance < _best && QOL_GPS_WalkSight(_w, _last[0], _last[1], _x, _y)) {
             _best = _distance; _edge = [_x, _y];
         }
@@ -117,12 +117,16 @@ function QOL_GPS_WalkPlan(_s, _w, _limit = undefined) {
     _w.goalX = _limit[0]; _w.goalY = _limit[1];
     _w.goalI = floor(_limit[0] / 16); _w.goalJ = floor(_limit[1] / 16);
     QOL_GPS_WalkSolve(_s, _w);
-    if (!is_undefined(_s.walk) && !_w.edge) {
-        var _last = _w.path[array_length(_w.path) - 1];
-        if (_last[0] != _limit[0] || _last[1] != _limit[1]) array_push(_w.path, _limit);
-        _w.edge = true;
-    }
+    if (!is_undefined(_w.search)) _w.search.limit = _limit;
+    else if (!is_undefined(_s.walk)) QOL_GPS_WalkApplyLimit(_w, _limit);
     _w.goalX = _x; _w.goalY = _y; _w.goalI = _i; _w.goalJ = _j;
+}
+
+function QOL_GPS_WalkApplyLimit(_w, _limit) {
+    if (is_undefined(_limit) || _w.edge) return;
+    var _last = _w.path[array_length(_w.path) - 1];
+    if (_last[0] != _limit[0] || _last[1] != _limit[1]) array_push(_w.path, _limit);
+    _w.edge = true;
 }
 
 function QOL_GPS_WalkSolve(_s, _w) {
@@ -149,7 +153,7 @@ function QOL_GPS_WalkSolve(_s, _w) {
             if (is_struct(_path)) {
                 _w.edge = variable_struct_exists(_path, "edge");
                 _path = _path.line;
-            } else _path = QOL_GPS_WalkFinish(_w, _path);
+            } else _path = QOL_GPS_WalkFinish(_w, _path, _w.goalX, _w.goalY);
             if (array_length(_path) == 0) QOL_GPS_WalkCancel(_s, "unreachable");
             else { _w.path = _path; _s.walkStatus = "ready"; }
             return;
@@ -180,7 +184,7 @@ function QOL_GPS_WalkSolve(_s, _w) {
     var _cache = buffer_create(_size, buffer_fixed, 1);
     // Each record holds a score and a predecessor. A negative score is settled.
     var _records = buffer_create(_size * 12, buffer_fixed, 1);
-    var _queue = ds_priority_create(), _buckets = ds_map_create(), _found = -1, _closest = infinity, _foundCost = 0;
+    var _queue = ds_priority_create(), _buckets = ds_map_create();
     var _deltas = [1, -1, _width, -_width, _width + 1, 1 - _width, _width - 1, -_width - 1];
     var _bitDirections = array_create(129, 0);
     for (var _n = 0; _n < 8; _n++) _bitDirections[1 << _n] = _n;
@@ -192,24 +196,49 @@ function QOL_GPS_WalkSolve(_s, _w) {
     buffer_poke(_records, _start * 12, buffer_f64, 1);
     var _first = QOL_GPS_WalkBucket(_buckets, _queue, 0);
     ds_stack_push(_first, _start);
+    _w.search = {queue: _queue, buckets: _buckets, cache: _cache, records: _records,
+        stack: undefined, priority: 0, found: -1, closest: infinity, foundCost: 0,
+        gx: _gx, gy: _gy, goalX: _w.goalX, goalY: _w.goalY, goal: _goal, start: _start,
+        adjacent: _adjacent, blocked: _blocked, di: _di, dj: _dj, deltas: _deltas,
+        bitDirections: _bitDirections, axis: _axis, diag: _diag, penalty: _penalty, limit: undefined};
+    // Only gameplay requests are paced. Explicit single-shot probes still time
+    // the complete search, including the same path selection and refinement.
+    if (_w.paced) _s.walkStatus = "planning";
+    else QOL_GPS_WalkAdvance(_s, _w, infinity);
+}
+
+function QOL_GPS_WalkAdvance(_s, _w, _budget) {
+    var _q = _w.search, _width = _w.width, _height = _w.height;
+    var _queue = _q.queue, _buckets = _q.buckets, _records = _q.records, _cache = _q.cache;
+    var _gx = _q.gx, _gy = _q.gy, _goal = _q.goal, _adjacent = _q.adjacent, _blocked = _q.blocked;
+    var _deltas = _q.deltas, _di = _q.di, _dj = _q.dj, _bitDirections = _q.bitDirections;
+    var _axis = _q.axis, _diag = _q.diag, _penalty = _q.penalty;
+    var _until = get_timer() + _budget, _visits = 0;
     var _done = false;
-    while (!_done && !ds_priority_empty(_queue)) {
-        var _priority = ds_priority_delete_min(_queue);
-        var _stack = ds_map_find_value(_buckets, _priority);
+    while (!_done) {
+        if (is_undefined(_q.stack)) {
+            if (ds_priority_empty(_queue)) break;
+            _q.priority = ds_priority_delete_min(_queue);
+            _q.stack = ds_map_find_value(_buckets, _q.priority);
+        }
+        var _stack = _q.stack, _priority = _q.priority;
         while (!ds_stack_empty(_stack)) {
+            // A priority bucket can contain most of the map, so yield inside it.
+            if (_budget != infinity && _visits mod 32 == 0 && get_timer() >= _until) return;
+            _visits++;
             var _key = ds_stack_pop(_stack), _record = _key * 12;
             var _cost = buffer_peek(_records, _record, buffer_f64);
             if (_cost < 0) continue;
             var _x = _key mod _width, _y = _key div _width;
             var _ex = _x - _gx, _ey = _y - _gy;
             if (!_adjacent ? _key == _goal : !_w.allowClosest && abs(_ex) + abs(_ey) == 1) {
-                _found = _key; _done = true; break;
+                _q.found = _key; _done = true; break;
             }
             if (_w.allowClosest) {
                 var _distance = _ex*_ex + _ey*_ey;
-                if ((_distance < _closest || (_distance == _closest && _cost < _foundCost))
+                if ((_distance < _q.closest || (_distance == _q.closest && _cost < _q.foundCost))
                     && QOL_GPS_WalkPassable(_w, _x, _y) && (_w.phased || !QOL_GPS_WalkDoor(_w, _x, _y))) {
-                    _found = _key; _closest = _distance; _foundCost = _cost;
+                    _q.found = _key; _q.closest = _distance; _q.foundCost = _cost;
                     if (_adjacent && _distance == 1) { _done = true; break; }
                 }
             }
@@ -250,13 +279,9 @@ function QOL_GPS_WalkSolve(_s, _w) {
         }
         ds_map_delete(_buckets, _priority);
         ds_stack_destroy(_stack);
+        _q.stack = undefined;
     }
-    while (!ds_priority_empty(_queue)) {
-        var _priority = ds_priority_delete_min(_queue);
-        var _stack = ds_map_find_value(_buckets, _priority);
-        ds_stack_destroy(_stack);
-    }
-    ds_map_destroy(_buckets);
+    var _found = _q.found, _start = _q.start;
     if (_found != -1) {
         var _corners = [_found], _key = _found, _direction = -1;
         while (_key != _start) {
@@ -271,7 +296,24 @@ function QOL_GPS_WalkSolve(_s, _w) {
             array_push(_w.path, [(_key mod _width) * 16 + _w.anchorX, (_key div _width) * 16 + _w.anchorY]);
         }
     }
-    ds_priority_destroy(_queue); buffer_delete(_records); buffer_delete(_cache);
+    QOL_GPS_WalkDiscardSearch(_w);
     if (_found == -1) QOL_GPS_WalkCancel(_s, "unreachable");
-    else { _w.path = QOL_GPS_WalkFinish(_w, QOL_GPS_WalkRefine(_w, _w.path)); _s.walkStatus = "ready"; }
+    else {
+        _w.path = QOL_GPS_WalkFinish(_w, QOL_GPS_WalkRefine(_w, _w.path), _q.goalX, _q.goalY);
+        QOL_GPS_WalkApplyLimit(_w, _q.limit);
+        _s.walkStatus = "ready";
+    }
+}
+
+function QOL_GPS_WalkDiscardSearch(_w) {
+    var _q = _w.search;
+    if (is_undefined(_q)) return;
+    if (!is_undefined(_q.stack)) ds_stack_destroy(_q.stack);
+    while (!ds_priority_empty(_q.queue)) {
+        var _priority = ds_priority_delete_min(_q.queue);
+        ds_stack_destroy(ds_map_find_value(_q.buckets, _priority));
+    }
+    ds_map_destroy(_q.buckets); ds_priority_destroy(_q.queue);
+    buffer_delete(_q.records); buffer_delete(_q.cache);
+    _w.search = undefined;
 }

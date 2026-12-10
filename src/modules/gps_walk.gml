@@ -12,6 +12,7 @@ function QOL_GPS_WalkReleaseMovement(_w) {
 function QOL_GPS_WalkCancel(_s, _status) {
     if (!is_undefined(_s.walk)) {
         QOL_GPS_WalkReleaseMovement(_s.walk);
+        QOL_GPS_WalkDiscardSearch(_s.walk);
         _s.walk = undefined;
     }
     _s.walkStatus = _status;
@@ -46,6 +47,16 @@ function QOL_GPS_WalkTerrain() {
 function QOL_GPS_WalkDoor(_w, _i, _j) {
     var _id = buffer_peek(_w.ids, (_j * _w.width + _i) * 2, buffer_u16);
     return _w.terrain.types[_id] == 2 && ds_grid_get(_w.solid, _i, _j) != 0;
+}
+
+function QOL_GPS_WalkOpenDoor(_w, _i, _j, _approach = undefined) {
+    var _p = _w.player;
+    if (!QOL_GPS_WalkDoor(_w, _i, _j) || point_distance(_p.x, _p.y, _i * 16 + 8, _j * 16 + 8) > 21) return false;
+    if (!is_undefined(_approach) && !QOL_GPS_WalkClear(_w, _p.x, _p.y, _approach[0], _approach[1])) return false;
+    var _door = _w.terrain.instanceAt(_i, _j);
+    if (_door == 0 || !instance_exists(_door) || _door.is_open() || _door.is_locked() || !_door.can_open()) return false;
+    _door.interact_local(_p);
+    return true;
 }
 
 function QOL_GPS_WalkNextCell(_p, _point) {
@@ -85,6 +96,15 @@ function QOL_GPS_WalkAim(_w, _point) {
     return [_a[0] + _ahead * _dx, _a[1] + _ahead * _dy];
 }
 
+function QOL_GPS_WalkLegProjection(_w, _point) {
+    var _p = _w.player, _a = _w.path[_w.index - 1];
+    var _dx = _point[0] - _a[0], _dy = _point[1] - _a[1];
+    var _length2 = _dx * _dx + _dy * _dy;
+    if (_length2 == 0) return _point;
+    var _t = clamp(((_p.x - _a[0]) * _dx + (_p.y - _a[1]) * _dy) / _length2, 0, 1);
+    return [_a[0] + _t * _dx, _a[1] + _t * _dy];
+}
+
 function QOL_GPS_WalkCenter(_w, _point) {
     if (_w.index == 0 || _w.recovering) return;
     var _p = _w.player, _a = _w.path[_w.index - 1];
@@ -122,7 +142,21 @@ function QOL_GPS_WalkReached(_w, _point, _distance) {
     return QOL_GPS_WalkClear(_w, _p.x, _p.y, _x, _y);
 }
 
-function QOL_GPS_WalkStart(_s, _x, _y, _unusedLabel = "", _allowClosest = false) {
+function QOL_GPS_WalkOpenTurnDoor(_w, _point, _distance) {
+    if (_w.phased || _distance > 5 || _w.index + 1 >= array_length(_w.path)) return false;
+    var _p = _w.player, _next = _w.path[_w.index + 1];
+    // The native mover can stop within a few pixels of a corner. If the
+    // outgoing step is a closed door, the clearance check cannot release
+    // that corner until the door on the planned route has actually opened.
+    if (_point[0] != _next[0] && _point[1] != _next[1]) return false;
+    var _i = floor(_point[0] / 16), _j = floor(_point[1] / 16);
+    if (floor(_p.x / 16) != _i || floor(_p.y / 16) != _j) return false;
+    var _di = sign(floor(_next[0] / 16) - _i), _dj = sign(floor(_next[1] / 16) - _j);
+    if (_di == 0 && _dj == 0) return false;
+    return QOL_GPS_WalkOpenDoor(_w, _i + _di, _j + _dj, _point);
+}
+
+function QOL_GPS_WalkStart(_s, _x, _y, _unusedLabel = "", _allowClosest = false, _paced = false) {
     if (!is_undefined(_s.walk)) QOL_GPS_WalkCancel(_s, "");
     var _p = MY_PLAYER, _r = _p.netRegion, _world = WORLD, _region = _world.regions[_r];
     var _gx = floor(_x / 16), _gy = floor(_y / 16), _fog = MINIMAP.bufferExplored[_r];
@@ -136,11 +170,11 @@ function QOL_GPS_WalkStart(_s, _x, _y, _unusedLabel = "", _allowClosest = false)
     if (is_undefined(_w) || _w.player != _p || _w.region != _r || _w.world != _world) {
         _w = {player: _p, world: _world, region: _r, width: _region.width, height: _region.height,
             freeAt: method(_p, asset_get_index("world_place_free_ext")),
-            terrain: QOL_GPS_WalkTerrain(), moving: false, blockedEdges: [], replans: 0, repairs: 0, go: undefined};
+            terrain: QOL_GPS_WalkTerrain(), search: undefined, moving: false, blockedEdges: [], replans: 0, repairs: 0, go: undefined};
         _s.walkPool = _w;
     }
     _w.goalI = _gx; _w.goalJ = _gy; _w.goalX = _x; _w.goalY = _y;
-    _w.allowClosest = _allowClosest;
+    _w.allowClosest = _allowClosest; _w.paced = _paced;
     _w.solid = _solids[_r]; _w.ids = _ids[_r]; _w.fog = _fog;
     _w.hp = _p.hp; _w.margin = _p.gotoMargin;
     if (_w.replans || _w.repairs) { _w.replans = 0; _w.repairs = 0; _w.blockedEdges = []; }
@@ -163,6 +197,15 @@ function QOL_GPS_WalkUpdate(_s) {
         || QOL_NV_Cached("__K_USE_ITEM") || QOL_NV_Cached("__K_USE_ITEM_ALT"))) {
         QOL_GPS_WalkCancel(_s, "stopped"); return;
     }
+    if (!is_undefined(_w.search)) {
+        if (_w.phased != QOL_PhaseRiding(_p)) {
+            var _limit = _w.search.limit;
+            QOL_GPS_WalkDiscardSearch(_w);
+            _w.blockedEdges = [];
+            QOL_GPS_WalkPlan(_s, _w, _limit);
+        } else QOL_GPS_WalkAdvance(_s, _w, 3000);
+        return;
+    }
     if (_s.full || !_s.visible || MINIMAP.teleportMode || _s.walkRightHeld) {
         QOL_GPS_WalkReleaseMovement(_w);
         _s.walkStatus = "ready";
@@ -178,7 +221,8 @@ function QOL_GPS_WalkUpdate(_s) {
     while (_w.index < array_length(_w.path)) {
         var _point = _w.path[_w.index];
         var _distance = point_distance(_p.x, _p.y, _point[0], _point[1]);
-        if (!QOL_GPS_WalkReached(_w, _point, _distance)) break;
+        if (!QOL_GPS_WalkReached(_w, _point, _distance)
+            && (!QOL_GPS_WalkOpenTurnDoor(_w, _point, _distance) || !QOL_GPS_WalkReached(_w, _point, _distance))) break;
         _w.index++;
     }
     if (_w.index >= array_length(_w.path)) {
@@ -187,15 +231,19 @@ function QOL_GPS_WalkUpdate(_s) {
     }
     var _point = _w.path[_w.index];
     var _aim = QOL_GPS_WalkAim(_w, _point);
-    var _cell = QOL_GPS_WalkNextCell(_p, _aim), _i = _cell[0], _j = _cell[1];
-    if (QOL_GPS_WalkDoor(_w, _i, _j) && point_distance(_p.x, _p.y, _i * 16 + 8, _j * 16 + 8) <= 21) {
-        var _door = _w.terrain.instanceAt(_i, _j);
-        if (_door != 0 && instance_exists(_door) && !_door.is_open() && !_door.is_locked() && _door.can_open()) _door.interact_local(_p);
-    }
+    var _cell = QOL_GPS_WalkNextCell(_p, _aim);
+    QOL_GPS_WalkOpenDoor(_w, _cell[0], _cell[1]);
     var _now = get_timer();
     var _remaining = point_distance(_p.x, _p.y, _point[0], _point[1]);
     var _turn = _w.index != _index;
-    if (!_w.moving || _turn) {
+    var _recovery = undefined, _aligned = false;
+    if (_w.moving && !_turn && _w.recovering) {
+        // A slow frame can carry the player forward during recovery. Use the
+        // live projection, then stop recovering as soon as the lane is regained.
+        _recovery = QOL_GPS_WalkLegProjection(_w, _point);
+        _aligned = point_distance(_p.x, _p.y, _recovery[0], _recovery[1]) <= 1.5;
+    }
+    if (!_w.moving || _turn || _aligned) {
         _w.bestDistance = _remaining; _w.progressAt = _now;
         _w.recovering = false;
         if (_turn && _w.moving) {
@@ -212,14 +260,9 @@ function QOL_GPS_WalkUpdate(_s) {
     } else if (_now - _w.progressAt > (_w.recovering ? 140000 : 125000)) {
         if (!_w.recovering && _w.index > 0) {
             // A side drift in a narrow turn needs re-centering, not a new route.
-            var _a = _w.path[_w.index - 1];
-            var _dx = _point[0] - _a[0], _dy = _point[1] - _a[1];
-            var _len = point_distance(0, 0, _dx, _dy);
-            var _along = clamp(((_p.x - _a[0]) * _dx + (_p.y - _a[1]) * _dy) / (_len * _len), 0, 1);
-            var _x = _a[0] + _along * _dx, _y = _a[1] + _along * _dy;
-            if (point_distance(_p.x, _p.y, _x, _y) > 1.5) {
+            _recovery = QOL_GPS_WalkLegProjection(_w, _point);
+            if (point_distance(_p.x, _p.y, _recovery[0], _recovery[1]) > 1.5) {
                 _w.recovering = true;
-                _w.recovery = [_x, _y];
                 _w.progressAt = _now;
             }
         }
@@ -227,10 +270,7 @@ function QOL_GPS_WalkUpdate(_s) {
             QOL_GPS_WalkReplan(_s, _w, _point); return;
         }
     }
-    if (_w.recovering) {
-        var _r = _w.recovery;
-        if (point_distance(_p.x, _p.y, _r[0], _r[1]) > 1.5) _aim = _r;
-    }
+    if (_w.recovering) _aim = _recovery;
     if (_w.edge && !_w.recovering && _w.index == array_length(_w.path) - 1 && _remaining <= 16) {
         // Finish under native collision at low speed. The normal goto
         // acceleration can skip past a one-pixel fog landing on a long frame.
@@ -255,6 +295,7 @@ function QOL_GPS_WalkUpdate(_s) {
 }
 
 function QOL_GPS_WalkStatusText(_s) {
+    if (_s.walkStatus == "planning") return QOL_GPS_Text("Planning route", "正在规划路线");
     return _s.walkStatus == "walking" ? QOL_GPS_Text("Auto walking", "自动寻路中") : "";
 }
 
@@ -283,7 +324,7 @@ function QOL_GPS_WalkDrawSegment(_view, _ax, _ay, _bx, _by, _z) {
 
 function QOL_GPS_WalkDraw(_s) {
     var _w = _s.walk, _z = GUI_SCALE;
-    if (!is_undefined(_w)) {
+    if (!is_undefined(_w) && is_undefined(_w.search)) {
         var _view = _s.full
             ? {x: MINIMAP.x, y: MINIMAP.y, scale: MINIMAP.scale,
                 left: 6 * _z, right: display_get_gui_width() - 6 * _z,
@@ -307,5 +348,6 @@ function QOL_GPS_WalkDraw(_s) {
     var _text = QOL_GPS_WalkStatusText(_s);
     if (_text == "") return;
     var _gw = display_get_gui_width();
-    GUI.DrawText(_gw / 2, 28 * _z, _text, 5, c_yellow, 1, _z);
+    var _y = (_s.full && _s.walkStatus == "planning" ? 48 : 28) * _z;
+    GUI.DrawText(_gw / 2, _y, _text, 5, c_yellow, 1, _z);
 }

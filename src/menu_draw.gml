@@ -45,6 +45,61 @@ function QOL_Hit(_control, _x, _y) {
     return _x >= _control.x && _x < _control.x + _control.w && _y >= _control.y && _y < _control.y + _control.h;
 }
 
+function QOL_IntegerSliderTrack(_layout, _row) {
+    var _z = _layout.z;
+    return {x: _row.x + _row.w - 174 * _z, y: _row.y + _row.h / 2, w: 102 * _z};
+}
+
+function QOL_IntegerSliderPosition(_row, _value) {
+    var _span = QOL_IntegerMaximum(_row) - _row.minimum, _offset = clamp(_value - _row.minimum, 0, _span);
+    // Preserve practical drag resolution near the low values on very wide ranges.
+    return _span <= 100 ? _offset / _span : ln(1 + _offset) / ln(1 + _span);
+}
+
+function QOL_IntegerSliderValue(_row, _position) {
+    var _maximum = QOL_IntegerMaximum(_row);
+    if (_position <= 0) return _row.minimum;
+    if (_position >= 1) return _maximum;
+    var _span = _maximum - _row.minimum;
+    var _offset = _span <= 100 ? _span * _position : power(1 + _span, _position) - 1;
+    return _row.minimum + round(_offset);
+}
+
+function QOL_BorrowNativeSlider(_menus) {
+    // The character creator's green RGB slider supplies the prototype and shader.
+    // A private receiver holds only normalized display data, never character settings.
+    for (var _j = 0; _j < array_length(_menus); _j++) {
+        var _components = _menus[_j].components;
+        for (var _i = 0; _i < array_length(_components); _i++) {
+            var _source = _components[_i], _data = _source.data;
+            if (!is_struct(_data) || variable_struct_get(_data, "option") != "hairG"
+                || !variable_struct_exists(_data, "shader")) continue;
+            var _slider = {x: 0, y: 0, type: _source.type, index: _source.index,
+                parent: _source.parent, selectedSlider: undefined, callback: undefined,
+                data: {struct: {value: 0}, option: "value", valueMin: _data.valueMin, valueMax: _data.valueMax,
+                    step: 1, shader: _data.shader, width: 102, hoverDisabled: true}};
+            static_set(_slider, static_get(_source));
+            return _slider;
+        }
+    }
+    show_debug_message("QoL Mod Settings: native color slider not available");
+    return undefined;
+}
+
+function QOL_DrawIntegerSlider(_slider, _track, _z, _position) {
+    if (is_undefined(_slider)) return;
+    var _oldMatrix = matrix_get(matrix_world);
+    var _scale = matrix_build(0, 0, 0, 0, 0, 0, _z, _z, 1);
+    _slider.x = _track.x / _z;
+    // Native y is the top of the four-unit track, not the center of the row.
+    _slider.y = _track.y / _z - 2;
+    _slider.data.width = _track.w / _z;
+    _slider.data.struct.value = lerp(_slider.data.valueMin, _slider.data.valueMax, _position);
+    matrix_set(matrix_world, matrix_multiply(_scale, _oldMatrix));
+    _slider.draw(0, 0);
+    matrix_set(matrix_world, _oldMatrix);
+}
+
 function QOL_FirstWords(_text) {
     var _words = 0;
     var _inside = false;
@@ -151,15 +206,29 @@ function QOL_Draw(_s, _l) {
         var _midY = _c.y + _c.h / 2;
         if (_c.kind == "row") {
             var _row = _group.rows[_c.index];
-            var _label = QOL_Fit(_row.name[_language], _z * 1.38, _l.switchLeft - _c.x - 21 * _z);
+            var _integer = QOL_IsIntegerOption(_row);
+            var _track = _integer ? QOL_IntegerSliderTrack(_l, _c) : undefined;
+            var _fieldLeft = _integer ? _track.x : _l.switchLeft;
+            var _label = QOL_Fit(_row.name[_language], _z * 1.38, _fieldLeft - _c.x - 21 * _z);
             var _on = _s.values[_c.index];
-            var _value = _on ? _enabled[_language] : _disabled[_language];
-            var _valueColor = _on ? make_color_rgb(139, 214, 114) : make_color_rgb(231, 149, 155);
             if (_hot) QOL_Box(_c.x, _c.y, _c.w, _c.h, _s.focusedInput ? _highlight : _line, 0.17);
             GUI.DrawText(_c.x + 5 * _z, _midY, _label, 4, c_white, 1, _z * 1.38);
             var _lineStart = _c.x + QOL_TextWidth(_label, _z * 1.38) + 12 * _z;
-            QOL_Box(_lineStart, _midY + 3 * _z, _l.switchLeft - _lineStart + 4 * _z, _z, _line, 0.6);
-            GUI.DrawText(_c.x + _c.w - 6 * _z, _midY, _value, 6, _valueColor, 1, _z * 1.38);
+            QOL_Box(_lineStart, _midY + 3 * _z, _fieldLeft - _lineStart + (_integer ? -3 : 4) * _z, _z, _line, 0.6);
+            if (_integer) {
+                var _drag = _s.sliderDrag;
+                if (!is_undefined(_drag) && _drag.index == _c.index) _on = _drag.value;
+                QOL_DrawIntegerSlider(_s.integerSlider, _track, _z, QOL_IntegerSliderPosition(_row, _on));
+                var _number = string(_on);
+                var _numberScale = _z * 1.26;
+                var _numberWidth = QOL_TextWidth(_number, _numberScale);
+                if (_numberWidth > 58 * _z) _numberScale *= 58 * _z / _numberWidth;
+                GUI.DrawText(_c.x + _c.w - 6 * _z, _midY, _number, 6, _accent, 1, _numberScale);
+            } else {
+                var _value = _on ? _enabled[_language] : _disabled[_language];
+                var _valueColor = _on ? make_color_rgb(139, 214, 114) : make_color_rgb(231, 149, 155);
+                GUI.DrawText(_c.x + _c.w - 6 * _z, _midY, _value, 6, _valueColor, 1, _z * 1.38);
+            }
             if (_s.tooltipRow == _c.index) _tooltip = _c;
             continue;
         }

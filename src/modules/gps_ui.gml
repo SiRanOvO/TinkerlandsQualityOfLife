@@ -70,6 +70,7 @@ function QOL_GPS_DeleteSelected(_s) {
     if (!QOL_GPS_OrdinaryMarker(_s.selected) || _s.storageError) return;
     if (QOL_GPS_IsDeathPin(_s.selected)) {
         variable_struct_remove(_s.deathPins, _s.path);
+        _s.markerRevision++;
         QOL_GPS_Select(_s, undefined);
         return;
     }
@@ -160,10 +161,10 @@ function QOL_GPS_Input(_s) {
             _s.blankPress = undefined;
             if (is_undefined(_target)) {
                 _s.selected = undefined; _s.status = "";
-                QOL_GPS_WalkStart(_s, _point[0], _point[1], "", true);
+                QOL_GPS_WalkStart(_s, _point[0], _point[1], "", true, true);
             } else {
                 QOL_GPS_Select(_s, _target);
-                QOL_GPS_WalkStart(_s, _target.x, _target.y, "", true);
+                QOL_GPS_WalkStart(_s, _target.x, _target.y, "", true, true);
             }
             _s.walkRightHeld = true;
         }

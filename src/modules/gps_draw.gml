@@ -43,28 +43,26 @@ function QOL_GPS_Panel(_s) {
 }
 
 function QOL_GPS_DrawTargets(_s) {
-    var _z = GUI_SCALE;
-    var _view = _s.full ? undefined : QOL_GPS_MinimapView();
-    for (var _i = 0; _i < array_length(_s.targets); _i++) {
+    var _z = GUI_SCALE, _full = _s.full, _selectedTarget = _s.selected;
+    var _view = _full ? {x: MINIMAP.x, y: MINIMAP.y, scale: MINIMAP.scale,
+        left: 6 * _z, right: display_get_gui_width() - 6 * _z, top: 35 * _z, bottom: display_get_gui_height() - 6 * _z}
+        : QOL_GPS_MinimapView();
+    var _inset = _full ? 0 : 5 * _z, _left = _view.left + _inset, _right = _view.right - _inset;
+    var _top = _view.top + _inset, _bottom = _view.bottom - _inset;
+    var _scale = _view.scale / 16, _count = array_length(_s.targets);
+    for (var _i = 0; _i < _count; _i++) {
         var _t = _s.targets[_i];
-        var _x, _y;
-        if (_s.full) {
-            _x = MINIMAP.x + _t.x / 16 * MINIMAP.scale;
-            _y = MINIMAP.y + _t.y / 16 * MINIMAP.scale;
-            if (_x < 6 * _z || _x > display_get_gui_width() - 6 * _z || _y < 35 * _z || _y > display_get_gui_height() - 6 * _z) continue;
-        } else {
-            _x = _view.x + _t.x / 16 * _view.scale;
-            _y = _view.y + _t.y / 16 * _view.scale;
-            if (_x < _view.left + 5 * _z || _x > _view.right - 5 * _z || _y < _view.top + 5 * _z || _y > _view.bottom - 5 * _z) continue;
-        }
-        var _selected = QOL_GPS_SameTarget(_s.selected, _t);
+        if (_t.category == 4 && (is_undefined(_selectedTarget) || _selectedTarget.category != 4)) continue;
+        var _x = _view.x + _t.x * _scale, _y = _view.y + _t.y * _scale;
+        if (_x < _left || _x > _right || _y < _top || _y > _bottom) continue;
+        var _selected = QOL_GPS_SameTarget(_selectedTarget, _t);
         if (_selected) {
             draw_set_color(c_yellow);
             draw_circle(_x, _y, 8 * _z, true);
         }
         if (_t.category == 4) continue;
-        var _iconSize = _t.category == 3 ? (_s.full ? 12 : 9) * _z
-            : (_s.full ? min(12 * _z, max(4 * _z, MINIMAP.scale * 2)) : 5 * _z);
+        var _iconSize = _t.category == 3 ? (_full ? 12 : 9) * _z
+            : (_full ? min(12 * _z, max(4 * _z, _view.scale * 2)) : 5 * _z);
         QOL_GPS_Icon(_t.sprite, _x, _y, _iconSize,
             _selected ? c_yellow : (_t.category == 0 ? c_aqua : c_white));
     }

@@ -5,7 +5,7 @@ function QOL_MB_IslandRegion(_world, _region) {
 function QOL_MB_BannerCatalog() {
     var _objects = variable_global_get("__DB_INTERACTABLE"), _mobs = variable_global_get("__DB_MOB");
     var _data = variable_global_get("__STR_E_INTERACTABLE_DATA"), _mobData = variable_global_get("__STR_E_MOB_DATA");
-    var _catalog = array_create(array_length(_objects));
+    var _catalog = {slots: array_length(_objects), mobs: {}};
     for (var _i = 1; _i < array_length(_objects); _i++) {
         var _row = _objects[_i];
         if (!is_array(_row) || _row[_data.object] != objInteractableBanner) continue;
@@ -16,37 +16,50 @@ function QOL_MB_BannerCatalog() {
             var _id = _references[_n][0];
             if (!_mobs[_id][_mobData.is_critter]) array_push(_matching, _id);
         }
-        if (array_length(_matching) > 0) _catalog[_i] = _matching;
+        if (array_length(_matching) > 0) variable_struct_set(_catalog.mobs, string(_i), _matching);
     }
     return _catalog;
 }
 
-function QOL_MB_ScanRegion(_s, _ids, _cells, _banned) {
-    var _slots = array_length(_s.catalog);
-    if (@GPS_NATIVE_ENABLED@) {
-        if (QOL_GPS_NativeFunction() >= 0) {
-            var _index = variable_global_get("__QOLNativeIndex");
-            var _counts = buffer_create(_slots * 4, buffer_fixed, 1);
-            buffer_fill(_counts, 0, buffer_u32, 0, _slots * 4);
-            var _input = QOL_GPS_NativeAddress(_index, _ids);
-            var _output = QOL_GPS_NativeAddress(_index, _counts);
-            var _ok = external_call(_index.countInteractables, _input + " " + _output, _cells, _slots) == 1;
-            if (_ok) for (var _id = 1; _id < _slots; _id++) {
-                if (is_array(_s.catalog[_id]) && buffer_peek(_counts, _id * 4, buffer_u32) != 0) {
-                    QOL_MB_MarkMobs(_banned, _s.catalog[_id]);
-                }
-            }
-            buffer_delete(_counts);
-            if (_ok) return;
-        }
+function QOL_MB_BeginCount(_catalog) {
+    if (!@GPS_NATIVE_ENABLED@ || QOL_GPS_NativeFunction() < 0) return undefined;
+    var _index = variable_global_get("__QOLNativeIndex"), _bytes = _catalog.slots * 4;
+    var _counts = buffer_create(_bytes, buffer_fixed, 1);
+    buffer_fill(_counts, 0, buffer_u32, 0, _bytes);
+    return {index: _index, counts: _counts, address: QOL_GPS_NativeAddress(_index, _counts)};
+}
+
+function QOL_MB_Accumulate(_catalog, _ids, _cells, _banned, _scan) {
+    var _slots = _catalog.slots;
+    if (!is_undefined(_scan)) {
+        var _input = QOL_GPS_NativeAddress(_scan.index, _ids);
+        if (external_call(_scan.index.countInteractables, _input + " " + _scan.address, _cells, _slots) == 1) return;
     }
     var _seen = array_create(_slots, false);
     for (var _n = 0; _n < _cells; _n++) {
         var _id = buffer_peek(_ids, _n * 2, buffer_u16);
         if (_id == 0 || _id >= _slots || _seen[_id]) continue;
         _seen[_id] = true;
-        if (is_array(_s.catalog[_id])) QOL_MB_MarkMobs(_banned, _s.catalog[_id]);
+        var _mobs = variable_struct_get(_catalog.mobs, string(_id));
+        if (!is_undefined(_mobs)) QOL_MB_MarkMobs(_banned, _mobs);
     }
+}
+
+function QOL_MB_FinishCount(_catalog, _scan, _banned) {
+    if (is_undefined(_scan)) return;
+    var _keys = variable_struct_get_names(_catalog.mobs);
+    for (var _i = 0; _i < array_length(_keys); _i++) {
+        var _key = _keys[_i];
+        if (buffer_peek(_scan.counts, real(_key) * 4, buffer_u32) != 0)
+            QOL_MB_MarkMobs(_banned, variable_struct_get(_catalog.mobs, _key));
+    }
+    buffer_delete(_scan.counts);
+}
+
+function QOL_MB_ScanRegion(_s, _ids, _cells, _banned) {
+    var _catalog = _s.catalog, _scan = QOL_MB_BeginCount(_catalog);
+    QOL_MB_Accumulate(_catalog, _ids, _cells, _banned, _scan);
+    QOL_MB_FinishCount(_catalog, _scan, _banned);
 }
 
 function QOL_MB_MarkMobs(_banned, _mobs) {
@@ -87,7 +100,7 @@ function QOL_MB_Refresh(_s, _world) {
 function QOL_MB_Invalidate(_id) {
     if (!variable_global_exists("__QOL_MainBanners")) return;
     var _s = variable_global_get("__QOL_MainBanners");
-    if (is_numeric(_id) && _id > 0 && _id < array_length(_s.catalog) && is_array(_s.catalog[_id])) _s.dirty = true;
+    if (is_numeric(_id) && variable_struct_exists(_s.catalog.mobs, string(_id))) _s.dirty = true;
 }
 
 function QOL_MB_NaturalCandidate(_i, _j, _region, _player, _arg4, _arg5) {

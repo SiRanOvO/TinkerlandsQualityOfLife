@@ -47,7 +47,7 @@ function QOL_MB_SaveSection(_source, _position, _end, _unpack) {
     return {next: _position, bytes: _bytes, chunks: _chunks};
 }
 
-function QOL_MB_ScanSavedIds(_s, _source, _section, _banned) {
+function QOL_MB_ScanSavedIds(_catalog, _source, _section, _banned, _scan) {
     if (_section.bytes == 0 || _section.bytes mod 2 != 0) return false;
     var _remaining = _section.bytes;
     for (var _n = 0; _n < array_length(_section.chunks); _n++) {
@@ -59,7 +59,7 @@ function QOL_MB_ScanSavedIds(_s, _source, _section, _banned) {
         if (!buffer_exists(_ids)) return false;
         var _bytes = buffer_get_size(_ids);
         if (_bytes != min(262144, _remaining)) { buffer_delete(_ids); return false; }
-        QOL_MB_ScanRegion(_s, _ids, _bytes div 2, _banned);
+        QOL_MB_Accumulate(_catalog, _ids, _bytes div 2, _banned, _scan);
         buffer_delete(_ids);
         _remaining -= _bytes;
     }
@@ -81,10 +81,14 @@ function QOL_MB_ReadSavedIsland(_s, _source) {
         _block++;
     }
     if (_block mod 17 != 0 || array_length(_targets) == 0) return undefined;
-    var _banned = {};
+    var _banned = {}, _catalog = _s.catalog, _scan = QOL_MB_BeginCount(_catalog);
+    // Section chunks accumulate into one histogram; interpret the sparse banner keys once per island.
     for (var _n = 0; _n < array_length(_targets); _n++) {
-        if (!QOL_MB_ScanSavedIds(_s, _source, _targets[_n], _banned)) return undefined;
+        if (QOL_MB_ScanSavedIds(_catalog, _source, _targets[_n], _banned, _scan)) continue;
+        if (!is_undefined(_scan)) buffer_delete(_scan.counts);
+        return undefined;
     }
+    QOL_MB_FinishCount(_catalog, _scan, _banned);
     return _banned;
 }
 

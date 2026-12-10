@@ -55,6 +55,7 @@ function QOL_Model() {
     var _s = {entries: _entries, questText: _questText, providers: [], conflicts: [], controller: undefined, revision: 0,
         menuIndex: -1, language: -1, chineseFont: -1, fontLocale: -1, fontRevision: -1, menuRevision: -1,
         tabPage: 0, selected: 0, optionOffset: 0, groups: [], values: [],
+        integerSlider: undefined, sliderDrag: undefined,
         focus: -1, focusedInput: false, hover: -1, mouseX: -1, mouseY: -1,
         tooltipRow: -1, tooltipFocus: false, tooltipAt: 0};
     variable_global_set("__SIRAN_QOL_STATE", _s);
@@ -115,6 +116,12 @@ function QOL_MigrateVisualSettings() {
     ini_close();
 }
 
+function QOL_IsIntegerOption(_row) { return variable_struct_get(_row, "kind") == "integer"; }
+
+function QOL_IntegerMaximum(_row) {
+    return variable_struct_exists(_row, "maximum") ? _row.maximum : 100;
+}
+
 function QOL_RegisterProvider(_provider) {
     if (!is_struct(_provider) || !variable_struct_exists(_provider, "id")
         || !variable_struct_exists(_provider, "name") || !variable_struct_exists(_provider, "options")) return false;
@@ -138,6 +145,11 @@ function QOL_RegisterProvider(_provider) {
         if (!is_string(_row.id) || _row.id == "" || variable_struct_exists(_keys, _row.id)
             || !is_array(_row.name) || array_length(_row.name) != 3
             || !is_array(_row.description) || array_length(_row.description) != 3) return false;
+        if (variable_struct_exists(_row, "kind")) {
+            if (!QOL_IsIntegerOption(_row)) return false;
+            var _min = variable_struct_get(_row, "minimum"), _max = QOL_IntegerMaximum(_row);
+            if (!is_numeric(_min) || !is_numeric(_max) || floor(_min) != _min || floor(_max) != _max || _min >= _max) return false;
+        }
         variable_struct_set(_keys, _row.id, true);
     }
     array_push(_model.providers, _provider);
@@ -149,5 +161,5 @@ OnModLoad(function() {
     var _s = QOL_Model();
     _s.conflicts = QOL_Conflicts();
     if (!QOL_HasConflict()) QOL_MigrateVisualSettings();
-    variable_global_set("__SIRAN_MOD_SETTINGS", {version: 1, register: QOL_RegisterProvider});
+    variable_global_set("__SIRAN_MOD_SETTINGS", {version: 1, integerOptions: true, register: QOL_RegisterProvider});
 });

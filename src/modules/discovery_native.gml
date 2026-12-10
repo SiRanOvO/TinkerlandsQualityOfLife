@@ -20,11 +20,14 @@ function QOL_DiscoveryNativeLibrary() {
 }
 
 OnModLoad(function() {
-    global.__QOL_DiscoveryNative = {preview: -1, fuel: -1, lastPreview: undefined, lastFuel: undefined};
+    global.__QOL_DiscoveryNative = {preview: -1, names: -1, clues: -1, fuel: -1,
+        lastPreview: undefined, lastNames: undefined, lastClues: undefined, lastFuel: undefined};
     var _s = global.__QOL_DiscoveryNative;
     var _file = QOL_DiscoveryNativeLibrary();
     if (_file != "") {
         _s.preview = external_define(_file, "qol_preview_enabled", dll_cdecl, ty_real, 1, ty_real);
+        _s.names = external_define(_file, "qol_codex_names_enabled", dll_cdecl, ty_real, 1, ty_real);
+        _s.clues = external_define(_file, "qol_codex_clues_enabled", dll_cdecl, ty_real, 1, ty_real);
         _s.fuel = external_define(_file, "qol_chest_fuel_enabled", dll_cdecl, ty_real, 1, ty_real);
     }
 });
@@ -37,6 +40,20 @@ OnModUpdate(function() {
         if (external_call(_s.preview, _on) < 0) {
             _s.preview = -1;
             show_debug_message("QoL: undiscovered preview draw calls do not match this game build.");
+        }
+    }
+    if (_s.names != -1 && _s.lastNames != _on) {
+        _s.lastNames = _on;
+        if (external_call(_s.names, _on) < 0) {
+            _s.names = -1;
+            show_debug_message("QoL: Codex title draw calls do not match this game build.");
+        }
+    }
+    if (_s.clues != -1 && _s.lastClues != _on) {
+        _s.lastClues = _on;
+        if (external_call(_s.clues, _on) < 0) {
+            _s.clues = -1;
+            show_debug_message("QoL: Codex locked detail draw calls do not match this game build.");
         }
     }
     var _fuel = _on && QOL_Enabled("chest_monster_fuel") && variable_global_exists("__QOL_ChestFuelPay");

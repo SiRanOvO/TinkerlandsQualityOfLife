@@ -6,6 +6,10 @@ function QOL_GPS_State() {
     ini_close();
     var _s = {filters: _filters, kind: -1,
         scope: "", path: "", pins: [], nativeEdits: [], originalMarkers: undefined, nameLocale: -1, nextId: 1, storageError: false,
+        markerRevision: 0, fixedTargets: undefined, editLookup: undefined,
+        pinSprites: [asset_get_index("sprGUIIngameIconPOI"), asset_get_index("sprGUIIngameIconStorage"),
+            asset_get_index("sprItemMineralRawCopper"), asset_get_index("sprGUIIngameIconBoss"),
+            asset_get_index("sprGUIIngameIconTeleport"), asset_get_index("sprGUIIngameIconCheck"), asset_get_index("sprTombStone")],
         deathPins: {}, nextDeathId: -2,
         entities: [], targets: [], selected: undefined, status: "", scanAt: 0,
         walk: undefined, walkPool: undefined, walkStatus: "", walkRightHeld: false,
@@ -26,8 +30,7 @@ function QOL_GPS_PinName(_kind) {
 }
 
 function QOL_GPS_PinSprite(_kind) {
-    return asset_get_index(["sprGUIIngameIconPOI", "sprGUIIngameIconStorage", "sprItemMineralRawCopper",
-        "sprGUIIngameIconBoss", "sprGUIIngameIconTeleport", "sprGUIIngameIconCheck", "sprTombStone"][_kind]);
+    return QOL_GPS_State().pinSprites[_kind];
 }
 
 function QOL_GPS_IsDeathPin(_target) { return _target.category == 3 && _target.kind == 6; }
@@ -42,6 +45,7 @@ function QOL_GPS_SavePreferences(_s) {
 }
 
 function QOL_GPS_SavePins(_s) {
+    _s.markerRevision++;
     if (_s.storageError || _s.path == "") return false;
     var _file = file_text_open_write(_s.path);
     if (_file < 0) { _s.storageError = true; return false; }
@@ -56,6 +60,8 @@ function QOL_GPS_LoadPins(_s, _scope) {
     _s.path = "sirans_gps_" + sha1_string_utf8(_scope) + ".json";
     _s.pins = [];
     _s.nativeEdits = [];
+    _s.editLookup = undefined;
+    _s.fixedTargets = undefined;
     _s.nameLocale = -1;
     _s.nextId = 1;
     _s.selected = undefined;
@@ -134,6 +140,7 @@ OnPlayerDeath(function() {
     var _pin = {uid: _s.nextDeathId, kind: 6, name: "", x: MY_PLAYER.x, y: MY_PLAYER.y, region: MY_PLAYER.netRegion};
     _s.nextDeathId--;
     variable_struct_set(_s.deathPins, _s.path, _pin);
+    _s.markerRevision++;
 });
 
 function QOL_GPS_Select(_s, _target) {

@@ -17,7 +17,6 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Category | Feature | What it does |
 | --- | --- | --- |
 | Maps | **GPS** | NPC radar, boss indicators, map pins, death markers, and automatic walking. |
-| Maps | **Live map rendering** | Updates the minimap and full map when interactables are placed or removed. Always on; does not uncover fog. |
 | Maps | **Map Auto Explore** | Reveals a region when you enter it. Disabling it does not hide areas you already explored. |
 | Maps | **Movable Waypoints** | Dismantle ordinary waypoints with a tier-nine tool. Disabling this feature does not affect placing carried waypoints or using vanilla fast travel. |
 | Gear | **Target Reforge** | Choose an affix at the blacksmith and reforge automatically until it rolls or you stop. |
@@ -27,7 +26,7 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through non-wall obstacles such as furnaces. Walls still block them. |
 | Loot | **Auto Pickup Range Adjustment** | In singleplayer, click the backpack beside the minimap to cycle between the whole game view, within 1.5 tiles of the player, and no auto pickup. The mode is saved; disabling the feature in Mod Settings restores vanilla pickup. |
 | Mobs | **Banner Range Adjustment** | In singleplayer, a monster banner on any island blocks matching natural spawns across all islands in the same save, without affecting statues. Removing the last matching banner in the save restores vanilla spawning. On by default. |
-| Codex | **Undiscovered Previews** | Fades the original art behind silhouettes in the vanilla Codex, island collection rewards and crafting stations. Keeps entries locked and shows verified locations for undiscovered enemies, NPCs, fish and items. Always on. |
+| Codex | **Undiscovered Previews** | Shows faded original art instead of silhouettes in the vanilla Codex, island collection rewards, and crafting stations. Locked Codex entries show their names and verified discovery hints; effects, materials, and drops still follow the base game's unlock rules. Always on. |
 | Fuel | **Fuel Machine Chest Supply** | If the backpack cannot cover a connected statue's cost, the Fuel Machine checks all unlocked storage chests within three tiles, including regular, big, and Astral chests. The shared Astral inventory counts once. The machine uses only the Monster Fuel required if there is enough in total. On by default; can be turned off in Mod Settings. |
 | Display | **Night Vision** | Adds separate night-vision and cable-visibility controls beside the minimap, with independently saved preferences. |
 

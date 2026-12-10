@@ -102,131 +102,13 @@ static int cell_visible(const unsigned char *fog, int key) {
     return !fog[(coord_y(key)*index_data.width+coord_x(key))*4+3];
 }
 
-/* With no corner cutting, cardinal edges alone give the same components. */
-static void label_component(const Graph *g, int start, int *component, const unsigned char *fog) {
-    int *queue = index_data.corners, used = 1;
-    queue[0] = start;
-    component[start] = start;
-    for (int head=0; head<used; ++head) {
-        int k = queue[head];
-        unsigned directions = g->legal[k] & 15;
-        while (directions) {
-            int d = __builtin_ctz(directions);
-            directions &= directions-1;
-            int next = k + delta(d);
-            if (component[next] || (fog && !cell_visible(fog,next))) continue;
-            component[next] = start;
-            queue[used++] = next;
-        }
-    }
-}
-
-static unsigned successors(const Graph *g, int k, int d) {
-    if (g->junction[k]) return g->legal[k];
-    unsigned mask = natural[d];
-    const unsigned char *open = g->open + k;
-    int w = index_data.stride;
-    if (d == 0) mask |= (!open[-1-w] ? 40 : 0) | (!open[-1+w] ? 20 : 0);
-    if (d == 1) mask |= (!open[1-w] ? 136 : 0) | (!open[1+w] ? 68 : 0);
-    if (d == 2) mask |= (!open[-1-w] ? 66 : 0) | (!open[1-w] ? 17 : 0);
-    if (d == 3) mask |= (!open[-1+w] ? 130 : 0) | (!open[1+w] ? 33 : 0);
-    return g->legal[k] & mask;
-}
-
-static int prepare_graph(Graph *g, int mode, const unsigned char *walls, int top) {
-    int w = index_data.width, h = index_data.height, stride = index_data.stride, n = index_data.capacity;
-    g->legal = calloc(n, 1);
-    g->junction = calloc(n, 1);
-    g->jump = calloc((size_t)n * 8, sizeof(int16_t));
-    g->component = calloc(n, sizeof(int));
-    if (!g->legal || !g->junction || !g->jump || !g->component) return 0;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int k = key_at(x,y);
-            if (mode) g->open[k] = !walls[k] && (!top || !walls[k-stride]);
-            if (!g->open[k]) continue;
-            /* A door changes the neighboring diagonal rules. Treat the entire
-               affected 3x3 neighborhood as explicit, unpruned jump points. */
-            if (!mode) for (int j = -1; j <= 1; ++j)
-                for (int i = -1; i <= 1; ++i)
-                    if (g->open[k+j*stride+i] == 2) g->junction[k] = 1;
-        }
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int k = key_at(x,y);
-            if (!g->open[k]) continue;
-            for (int d = 0; d < 8; ++d) {
-                if (!g->open[k+delta(d)]) continue;
-                if (d >= 4 && (g->open[k] != 1 || g->open[k+delta(d)] != 1
-                    || g->open[k+vx[d]] != 1 || g->open[k+vy[d]*stride] != 1)) continue;
-                g->legal[k] |= 1 << d;
-            }
-        }
-    for (int y=0; y<h; ++y) for (int x=0; x<w; ++x) {
-        int k = key_at(x,y);
-        if (g->open[k] && !g->component[k]) label_component(g,k,g->component,NULL);
-    }
-    for (int d = 0; d < 8; ++d)
-        for (int r = 0; r < h; ++r)
-            for (int c = 0; c < w; ++c) {
-                int k = key_at(vx[d] > 0 ? w - c - 1 : c, vy[d] > 0 ? h - r - 1 : r);
-                if (!(g->legal[k] & (1 << d))) continue;
-                int next = k + delta(d);
-                int stop = g->junction[next];
-                if (d < 4) stop |= !!(successors(g,next,d) & ~(1 << d));
-                else stop |= g->jump[next*8+hx[d]] > 0 || g->jump[next*8+hy[d]] > 0;
-                int farther = g->jump[next*8+d];
-                g->jump[k*8+d] = stop ? 1 : farther > 0 ? farther + 1 : farther - 1;
-            }
-    return 1;
-}
-
-/* Both unweighted distances are metric lower bounds in combination:
-   each cardinal move contributes (2A-D)+(D-A)=A, and each diagonal
-   contributes (2A-D)+2(D-A)=D. */
-static void flood(const Graph *g, int start, unsigned mask, uint32_t *dist, int *q) {
-    memset(dist,0,index_data.capacity*sizeof(*dist));
-    int count=0;
-    dist[start]=1;
-    q[count++]=start;
-    for (int head=0;head<count;++head) {
-        int k=q[head];
-        unsigned directions=g->legal[k]&mask;
-        while(directions) {
-            int d=__builtin_ctz(directions);
-            directions &= directions-1;
-            int next=k+delta(d);
-            if (!dist[next]) {dist[next]=dist[k]+1; q[count++]=next;}
-        }
-    }
-}
-
-static void prepare_potentials(Graph *g) {
-    int w=index_data.width,h=index_data.height,n=index_data.capacity;
-    if (n<65536) return;
-    uint32_t *d4=malloc(n*sizeof(*d4)),*d8=malloc(n*sizeof(*d8));
-    int *q=malloc(n*sizeof(*q));
-    if (d4 && d8 && q) for (int i=0;i<4;++i) {
-        int ax=(i&1)?w*7/8:w/8, ay=(i&2)?h*7/8:h/8;
-        int start=-1, nearest=w*w+h*h+1;
-        for (int y=0;y<h;++y) for (int x=0;x<w;++x) {
-            int k=key_at(x,y), dx=ax-x, dy=ay-y, radius=dx*dx+dy*dy;
-            if (g->legal[k] && radius<nearest) {nearest=radius; start=k;}
-        }
-        if (start<0) continue;
-        uint64_t *field=malloc(n*sizeof(*field));
-        if (!field) break;
-        flood(g,start,15,d4,q); flood(g,start,255,d8,q);
-        for (int k=0;k<n;++k) field[k] = (uint64_t)d4[k]*(DIAGONAL-AXIS)+(uint64_t)d8[k]*(2*AXIS-DIAGONAL);
-        g->potentials[i]=field;
-    }
-    free(d4); free(d8); free(q);
-}
+#include "qol_route_graph.h"
 
 __declspec(dllexport) const char *qol_route_prepare(const char *grid, const char *query) {
     unsigned format, w, h;
-    if (strlen(grid) < 24 || !word(grid, &format) || format != 603 || !word(grid+8,&w) || !word(grid+16,&h)
-        || !w || !h || w > 2048 || h > 2048 || w*h > 1000000 || strlen(grid) != 24 + (size_t)w*h*24) return "";
+    size_t length = strlen(grid);
+    if (length < 24 || !word(grid, &format) || format != 603 || !word(grid+8,&w) || !word(grid+16,&h)
+        || !w || !h || w > 2048 || h > 2048 || w*h > 1000000 || length != 24 + (size_t)w*h*24) return "";
     int count = (int)(w*h), top = (int)number(&query);
     unsigned types_size = (unsigned)number(&query);
     const uint16_t *ids = span(&query, count * 2), *tiles = span(&query, count * 2);
@@ -256,12 +138,19 @@ __declspec(dllexport) const char *qol_route_prepare(const char *grid, const char
     memcpy(index_data.tiles, tiles, count * 2);
     grid += 24;
     for (unsigned x = 0; x < w; ++x) for (unsigned y = 0; y < h; ++y, grid += 24) {
-        unsigned payload, flags;
-        if (!word(grid+8,&payload) || !word(grid+16,&flags)) { release(); return ""; }
+        // The engine writes empty occupancy as positive or negative zero. Validate
+        // nonzero words using the same parser, including other numeric encodings.
+        int empty = memcmp(grid+8, "00000000000000", 14) == 0
+            && grid[23]=='0' && (grid[22]=='0' || grid[22]=='8');
+        if (!empty) {
+            unsigned payload, flags;
+            if (!word(grid+8,&payload) || !word(grid+16,&flags)) { release(); return ""; }
+            empty = !payload && !(flags & UINT32_C(0x7fffffff));
+        }
         int id = index_data.ids[y*w+x], k = key_at(x,y);
         unsigned char type = (unsigned)id < types_size ? types[id] : 0;
         walls[k] = type & 1;
-        base->open[k] = type == 2 ? 2 : !payload && !(flags & UINT32_C(0x7fffffff));
+        base->open[k] = type == 2 ? 2 : empty;
     }
     int ok = prepare_graph(base,0,walls,0) && prepare_graph(phase,1,walls,top);
     if (!ok) { release(); return ""; }

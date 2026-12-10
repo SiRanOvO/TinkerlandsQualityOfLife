@@ -1,39 +1,78 @@
 function QOL_CodexNative(_name) { return method(undefined, asset_get_index(_name)); }
 
-function QOL_CodexItemId(_kind, _row, _sources) {
-    if (_kind == "cooking") return QOL_DiscoveryNamedId(_sources.item,
+function QOL_CodexItemId(_kind, _row, _item) {
+    if (_kind == "cooking") return QOL_DiscoveryNamedId(_item,
         QOL_DiscoveryField(QOL_DiscoveryDB("COOK"), _row, "product"));
     if (_kind == "cube" && array_length(_row) > 3 && is_array(_row[3]) && array_length(_row[3]) > 0)
-        return QOL_DiscoveryNamedId(_sources.item, _row[3][0]);
-    if (_kind == "upgrades") return QOL_DiscoveryNamedId(_sources.item, _row[1]);
+        return QOL_DiscoveryNamedId(_item, _row[3][0]);
     return -1;
 }
 
 function QOL_CodexHint(_kind, _row) {
-    var _owner = global.__QOL_CodexDiscovery;
-    if (is_undefined(_owner.sources)) _owner.sources = QOL_DiscoverySources();
-    var _s = _owner.sources, _places = [];
+    var _owner = global.__QOL_CodexDiscovery, _hint = _owner.hint;
+    var _loc = variable_global_get("__LANG_ENUM"), _fish = undefined, _item = undefined, _db = undefined;
+    var _known = false, _id = -1, _itemCount = 0;
+    var _same = _hint.kind == _kind && _hint.row == _row && _hint.locale == _loc;
     if (_kind == "mobs") {
-        if (_owner.dropsUnlocked(_row[0])) return "";
-        _places = variable_struct_get(_s.mobs, string(_row[0])) ?? [];
+        _known = _owner.dropsUnlocked(_row[0]);
     } else if (_kind == "npc") {
-        if (_owner.npcUnlocked(_row[0])) return "";
-        _places = QOL_DiscoveryNpcPlace(_row);
+        _known = _owner.npcUnlocked(_row[0]);
     } else if (_kind == "fish") {
-        var _db = QOL_DiscoveryDB("FISH");
-        var _loot = QOL_DiscoveryField(_db, _row, "loot", []);
-        if (array_length(_loot) > 0 && _owner.itemKnown(_loot[0][0], false)) return "";
-        _places = variable_struct_get(_s.fish, string(_row[0])) ?? [];
-        if (QOL_DiscoveryField(_db, _row, "is_chest", false)) _kind = "item";
+        _fish = QOL_DiscoveryDB("FISH");
+        var _loot = QOL_DiscoveryField(_fish, _row, "loot", []);
+        _known = array_length(_loot) > 0 && _owner.itemKnown(_loot[0][0], false);
+        _db = _fish.rows;
+    } else if (_kind == "upgrades") {
+        _db = variable_global_get("__DB_UPGRADE");
+        var _fields = variable_global_get("__STR_E_UPGRADE_DATA");
+        // The stock inspector checks the character's upgrade level, not item discovery.
+        _known = _owner.hasUpgrade(_row[_fields.upgrade_key]);
     } else {
-        var _item = QOL_CodexItemId(_kind, _row, _s);
-        if (_item <= 0 || _owner.itemKnown(_item, false)) return "";
-        _places = variable_struct_get(_s.items, string(_item)) ?? [];
+        _item = QOL_DiscoveryDB("ITEM");
+        _db = _item.rows;
+        _itemCount = array_length(_db);
+        if (_hint.db != _db || _hint.itemCount != _itemCount) _same = false;
+        _id = _same ? _hint.item : QOL_CodexItemId(_kind, _row, _item);
+        _known = _id <= 0 || _owner.itemKnown(_id, false);
     }
+    // Remember the selected ID even when it yields no hint. Unlock state remains live.
+    if (!_same || _hint.db != _db) {
+        _hint.kind = _kind; _hint.row = _row; _hint.locale = _loc;
+        _hint.db = _db; _hint.item = _id; _hint.itemCount = _itemCount; _hint.text = undefined;
+    }
+    if (_known) return "";
+    if (!is_undefined(_hint.text)) return _hint.text;
+    if (_kind == "upgrades") {
+        _hint.text = QOL_DiscoveryUpgradeText(_row[1]);
+        if (_hint.text == "") {
+            // Keep the old item lookup for additional upgrades not in the stock guides.
+            _item = QOL_DiscoveryDB("ITEM");
+            _id = QOL_DiscoveryNamedId(_item, _row[1]);
+            if (_id > 0) _hint.text = QOL_CodexPlaceText(_kind, QOL_DiscoveryRecentItemPlaces(_owner, _id, _item));
+        }
+        return _hint.text;
+    }
+    var _places;
+    switch (_kind) {
+        case "mobs": _places = QOL_DiscoveryEnemyPlaces(_row); break;
+        case "npc": _places = QOL_DiscoveryNpcPlace(_row); break;
+        case "fish": _places = QOL_DiscoveryFishPlaces(_owner, _fish, _row[0]); break;
+        default: _places = QOL_DiscoveryRecentItemPlaces(_owner, _id, _item);
+    }
+    var _label = _kind;
+    if (_kind == "fish" && QOL_DiscoveryField(_fish, _row, "is_chest", false)) _label = "item";
+    _hint.text = QOL_CodexPlaceText(_label, _places);
+    return _hint.text;
+}
+
+function QOL_CodexPlaceText(_kind, _places) {
     var _names = QOL_DiscoveryNames(_places);
     if (array_length(_names) == 0) return "";
     var _zh = QOL_Language() == 1;
     var _place = _names[0];
+    if (_kind == "upgrades" && array_length(_names) > 2)
+        return _zh ? _place + "、" + _names[1] + "等地可能获得这件物品。"
+            : "May be found in places like " + _place + " or " + _names[1] + ".";
     for (var _i = 1; _i < array_length(_names); _i++) _place += (_zh ? "、" : ", ") + _names[_i];
     switch (_kind) {
         case "mobs": return _zh ? _place + "可能有这个敌人" : "This enemy may appear in " + _place + ".";
@@ -43,9 +82,9 @@ function QOL_CodexHint(_kind, _row) {
     }
 }
 
-function QOL_CodexClueLines(_text, _scale, _width) {
+function QOL_CodexClueLines(_text, _scale, _width, _limit = 8) {
     var _lines = [];
-    while (_text != "" && array_length(_lines) < 8) {
+    while (_text != "" && (_limit == 0 || array_length(_lines) < _limit)) {
         if (QOL_TextWidth(_text, _scale) <= _width) { array_push(_lines, _text); break; }
         var _low = 1, _high = string_length(_text);
         while (_low < _high) {
@@ -66,27 +105,53 @@ function QOL_CodexClueLines(_text, _scale, _width) {
 
 function QOL_CodexDrawClue(_gui, _kind, _text) {
     var _scale = _gui._guiScale;
-    var _npc = _kind == "npc", _description = _kind == "cooking" || _kind == "upgrades";
-    var _centerX = _gui._baseX + 110 * _scale;
-    var _top = _gui._baseY - (_npc ? 100 : 48) * _scale;
+    var _npc = _kind == "npc", _upgrade = _kind == "upgrades";
+    var _x = _gui._baseX + 110 * _scale;
+    var _y = _gui._baseY - (_npc ? 93 : 41) * _scale;
     var _width = (_npc ? 103 : 124) * _scale;
-    if (_npc) _centerX += 22 * _scale;
-    if (_description) {
-        _centerX += 5 * _scale;
-        _top = _gui._baseY - 19 * _scale;
+    var _align = 5, _step = 9;
+    if (_npc) _x += 22 * _scale;
+    if (_kind == "cooking") {
+        _x += 5 * _scale;
+        _y = _gui._baseY - 12 * _scale;
         _width = 116 * _scale;
+    }
+    if (_upgrade) {
+        // The native inspector updates the scrollbar extent from the actual
+        // description bounds. The unknown text wraps differently per language.
+        _x = _gui._baseX + 54 * _scale;
+        var _description = _gui.sliderDescription;
+        _y = _description.GetValueMax() + 8 * _scale;
+        _width = 116 * _scale;
+        _align = 4;
+        _step = 12;
     }
     var _textScale = 0.9 * _scale, _s = global.__QOL_CodexDiscovery;
     var _cacheKey = _kind + "|" + _text + "|" + string(_scale);
-    if (_s.layout.key != _cacheKey) _s.layout = {key: _cacheKey, lines: QOL_CodexClueLines(_text, _textScale, _width)};
+    if (_upgrade) _cacheKey += "|" + string(variable_global_get("__LANG_ENUM"));
+    if (_s.layout.key != _cacheKey)
+        _s.layout = {key: _cacheKey, lines: QOL_CodexClueLines(_text, _textScale, _width, _upgrade ? 0 : 8)};
     for (var _i = 0; _i < array_length(_s.layout.lines); _i++)
-        GUI.DrawText(_centerX, _top + (7 + _i * 9) * _scale, _s.layout.lines[_i], 5, c_white, 1, _textScale);
+        GUI.DrawText(_x, _y + _i * _step * _scale, _s.layout.lines[_i], _align, c_white, 1, _textScale);
 }
 
 function QOL_CodexDrawInspector(_gui, _kind, _original) {
     var _row = _gui.selectedItemData;
     if (QOL_HasConflict() || !is_array(_row) || is_undefined(_gui._baseX)) return method_call(_original, []);
     var _text = QOL_CodexHint(_kind, _row);
+    var _bridge = global.__QOL_DiscoveryNative;
+    if (_kind == "upgrades" && _bridge.clues != -1 && _bridge.lastClues) {
+        if (_text != "") QOL_EnsureChineseGlyphs(QOL_Model());
+        // Feed the hint to the stock description renderer for this draw only.
+        _gui.__QOL_LockedUpgradeClue = _text;
+        try { method_call(_original, []); }
+        catch (_error) {
+            _gui.__QOL_LockedUpgradeClue = "";
+            throw _error;
+        }
+        _gui.__QOL_LockedUpgradeClue = "";
+        return;
+    }
     if (_text == "") return method_call(_original, []);
     QOL_EnsureChineseGlyphs(QOL_Model());
     if (_kind == "mobs") {
@@ -119,9 +184,12 @@ OnModLoad(function() {
     var _names = ["mobs", "npc", "fish", "cooking", "cube", "upgrades"], _scripts = [];
     for (var _i = 0; _i < array_length(_names); _i++)
         array_push(_scripts, [asset_get_index("codex_content_" + _names[_i] + "_inspector"), _names[_i]]);
-    global.__QOL_CodexDiscovery = {guiObject: asset_get_index("objGUICodexController"), scripts: _scripts, sources: undefined,
+    global.__QOL_CodexDiscovery = {guiObject: asset_get_index("objGUICodexController"), scripts: _scripts,
+        hint: {kind: "", row: undefined, locale: -1, item: -1, itemCount: 0, db: undefined, text: ""},
+        recentItems: {rows: undefined, places: {}, order: [], next: 0}, fishPlaces: undefined, upgradeNames: {},
         bind: QOL_CodexNative("gml_method"), dropsUnlocked: QOL_CodexNative("codex_drops_unlocked"),
         npcUnlocked: QOL_CodexNative("npc_is_unlocked"), itemKnown: QOL_CodexNative("check_known_ingredient"),
+        hasUpgrade: QOL_CodexNative("player_has_upgrade"),
         layout: {key: "", lines: []}, langGrid: undefined, langLocale: -1, enemyTextRow: -1};
 });
 

@@ -13,11 +13,12 @@ function QOL_GPS_MinimapView() {
 function QOL_GPS_Scan(_s) {
     _s.entities = [];
     var _region = MY_PLAYER.netRegion;
-    var _object = asset_get_index("objNPC");
-    for (var _i = 0; _i < instance_number(_object); _i++) {
+    var _object = asset_get_index("objNPC"), _count = instance_number(_object);
+    for (var _i = 0; _i < _count; _i++) {
         var _inst = instance_find(_object, _i);
         if (_inst.netRegion != _region || !_inst.visible || _inst.hp <= 0) continue;
-        array_push(_s.entities, {inst: _inst, category: 0, id: _inst.npcID, region: _region});
+        array_push(_s.entities, {inst: _inst, category: 0, id: _inst.npcID, region: _region, uid: -1,
+            x: _inst.x, y: _inst.y, sprite: -1, label: "", locale: -1, npcRow: undefined});
     }
 }
 
@@ -48,40 +49,77 @@ function QOL_GPS_PinTarget(_pin) {
         region: _pin.region, uid: _pin.uid};
 }
 
-function QOL_GPS_Targets(_s) {
-    var _targets = [];
-    var _region = MY_PLAYER.netRegion;
-    var _npcFields = variable_global_get("__STR_E_NPC_DATA");
-    var _npcName = method(undefined, asset_get_index("npc_get_name"));
-    for (var _i = 0; _i < array_length(_s.entities); _i++) {
-        var _entity = _s.entities[_i], _inst = _entity.inst, _category = _entity.category;
-        if (!_s.filters[0] || !instance_exists(_inst)) continue;
-        if (_inst.netRegion != _region || !_inst.visible || _inst.hp <= 0) continue;
-        if (!QOL_GPS_Explored(_inst.x, _inst.y)) continue;
-        var _row = variable_global_get("__DB_NPC")[_entity.id];
-        var _sprite = _row[_npcFields.portrait], _label = _npcName(_entity.id);
-        array_push(_targets, {inst: _inst, category: _category, id: _entity.id, x: _inst.x, y: _inst.y,
-            sprite: _sprite, label: _label, region: _region, uid: -1});
+// Native structs can be edited in place; array identity alone does not cover a marker edit.
+function QOL_GPS_SameNativeMarkers(_view, _markers) {
+    var _count = array_length(_markers);
+    if (array_length(_view) != _count) return false;
+    for (var _i = 0; _i < _count; _i++) {
+        var _old = _view[_i], _m = _markers[_i];
+        if (_old[0] != _m || _old[1] != _m.i || _old[2] != _m.j || _old[3] != _m.icon
+            || _old[4] != _m.name || _old[5] != _m.region || _old[6] != _m.teleportable) return false;
     }
-    var _markers = variable_global_get("WORLD_MINIMAP_MARKERS");
-    for (var _i = 0; _i < array_length(_markers); _i++) {
+    return true;
+}
+
+function QOL_GPS_FixedTargets(_s, _region, _locale) {
+    var _markers = variable_global_get("WORLD_MINIMAP_MARKERS"), _cache = _s.fixedTargets;
+    var _filter = _s.filters[1], _pinCount = array_length(_s.pins);
+    if (!is_undefined(_cache) && _cache.revision == _s.markerRevision && _cache.locale == _locale
+        && _cache.region == _region && _cache.filter == _filter && _cache.pins == _s.pins && _cache.pinCount == _pinCount
+        && QOL_GPS_SameNativeMarkers(_cache.native, _markers)) return _cache.targets;
+
+    var _targets = [], _view = [], _count = array_length(_markers);
+    for (var _i = 0; _i < _count; _i++) {
         var _m = _markers[_i];
-        if (_m.region != _region) continue;
+        array_push(_view, [_m, _m.i, _m.j, _m.icon, _m.name, _m.region, _m.teleportable]);
+        if (_m.region != _region || (!_filter && !_m.teleportable)) continue;
         var _key = QOL_GPS_NativeKey(_m), _edit = QOL_GPS_NativeEdit(_s, _key);
         if (!QOL_GPS_NativeVisible(_s, _m, _edit)) continue;
         var _moved = !_m.teleportable && !is_undefined(_edit) && variable_struct_exists(_edit, "x");
         array_push(_targets, {inst: noone, category: 4, key: _key, marker: _m, x: _moved ? _edit.x : _m.i * 16, y: _moved ? _edit.y : _m.j * 16,
             sprite: _m.icon, label: is_undefined(_edit) || _edit.name == "" ? _m.name : _edit.name, region: _region, uid: -1});
     }
-    if (_s.filters[1]) {
-        for (var _i = 0; _i < array_length(_s.pins); _i++) {
+    if (_filter) {
+        for (var _i = 0; _i < _pinCount; _i++) {
             var _pin = _s.pins[_i];
-            if (_pin.region != _region) continue;
-            array_push(_targets, QOL_GPS_PinTarget(_pin));
+            if (_pin.region == _region) array_push(_targets, QOL_GPS_PinTarget(_pin));
         }
         var _death = QOL_GPS_DeathPin(_s);
         if (!is_undefined(_death) && _death.region == _region) array_push(_targets, QOL_GPS_PinTarget(_death));
     }
+    _s.fixedTargets = {revision: _s.markerRevision, region: _region, locale: _locale, filter: _filter,
+        pins: _s.pins, pinCount: _pinCount, native: _view, targets: _targets};
+    return _targets;
+}
+
+function QOL_GPS_Targets(_s) {
+    var _region = MY_PLAYER.netRegion, _locale = variable_global_get("__LANG_ENUM");
+    var _fixed = QOL_GPS_FixedTargets(_s, _region, _locale);
+    if (!_s.filters[0] || array_length(_s.entities) == 0) return _fixed;
+
+    var _targets = [], _fields = variable_global_get("__STR_E_NPC_DATA"), _npcs = variable_global_get("__DB_NPC");
+    var _size = WORLD.regions[_region], _fog = MINIMAP.bufferExplored[_region];
+    var _npcName = method(undefined, asset_get_index("npc_get_name"));
+    var _count = array_length(_s.entities);
+    for (var _i = 0; _i < _count; _i++) {
+        var _entity = _s.entities[_i], _inst = _entity.inst;
+        if (!instance_exists(_inst) || _inst.netRegion != _region || !_inst.visible || _inst.hp <= 0) continue;
+        var _x = _inst.x, _y = _inst.y;
+        var _col = floor(_x / TILE_SIZE), _row = floor(_y / TILE_SIZE);
+        if (_col < 0 || _row < 0 || _col >= _size.width || _row >= _size.height
+            || (buffer_peek(_fog, (_row * _size.width + _col) * 4, buffer_u32) >> 24) != 0) continue;
+        var _record = _npcs[_entity.id];
+        if (_entity.locale != _locale || _record != _entity.npcRow) {
+            _entity.sprite = _record[_fields.portrait];
+            _entity.label = _npcName(_entity.id);
+            _entity.npcRow = _record;
+            _entity.locale = _locale;
+        }
+        _entity.x = _x; _entity.y = _y;
+        array_push(_targets, _entity);
+    }
+    if (array_length(_targets) == 0) return _fixed;
+    if (array_length(_fixed) > 0) array_copy(_targets, array_length(_targets), _fixed, 0, array_length(_fixed));
     return _targets;
 }
 

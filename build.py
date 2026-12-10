@@ -8,7 +8,7 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.5.0'
+VERSION = '1.6.0'
 LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
              'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
 
@@ -45,9 +45,9 @@ def main():
     output = ROOT / 'verification' if args.candidate else ROOT
     output.mkdir(exist_ok=True)
     modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity',
-               'map_auto_explore', 'movable_waypoints', 'night_vision', 'auto_pickup', 'live_map', 'quest_refresh', 'phoenix_phasing',
+               'map_auto_explore', 'movable_waypoints', 'night_vision', 'auto_pickup', 'quest_refresh', 'phoenix_phasing',
                'banner_save', 'main_island_banners', 'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk',
-               'chest_fuel', 'discovery_native', 'discovery_locations', 'discovery_codex')
+               'chest_fuel', 'discovery_native', 'discovery_locations', 'discovery_upgrades', 'discovery_codex')
     source = ROOT / 'src'
     item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
     names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
