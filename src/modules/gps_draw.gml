@@ -1,9 +1,16 @@
-function QOL_GPS_Icon(_sprite, _x, _y, _size, _colour) {
-    var _scale = _size / max(sprite_get_width(_sprite), sprite_get_height(_sprite));
-    var _dx = (sprite_get_xoffset(_sprite) - sprite_get_width(_sprite) / 2) * _scale;
-    var _dy = (sprite_get_yoffset(_sprite) - sprite_get_height(_sprite) / 2) * _scale;
-    draw_sprite_ext(_sprite, 0, _x + _dx + 1, _y + _dy + 1, _scale, _scale, 0, c_black, 0.8);
-    draw_sprite_ext(_sprite, 0, _x + _dx, _y + _dy, _scale, _scale, 0, _colour, 1);
+function QOL_GPS_Icon(_s, _sprite, _x, _y, _size, _colour) {
+    var _icons = _s.iconGeometry, _key = string(_sprite);
+    var _icon = variable_struct_get(_icons, _key);
+    if (is_undefined(_icon)) {
+        var _w = sprite_get_width(_sprite), _h = sprite_get_height(_sprite);
+        _icon = {size: max(_w, _h), dx: sprite_get_xoffset(_sprite) - _w / 2, dy: sprite_get_yoffset(_sprite) - _h / 2};
+        variable_struct_set(_icons, _key, _icon);
+    }
+    var _scale = _size / _icon.size;
+    _x += _icon.dx * _scale;
+    _y += _icon.dy * _scale;
+    draw_sprite_ext(_sprite, 0, _x + 1, _y + 1, _scale, _scale, 0, c_black, 0.8);
+    draw_sprite_ext(_sprite, 0, _x, _y, _scale, _scale, 0, _colour, 1);
 }
 
 function QOL_GPS_Panel(_s) {
@@ -30,7 +37,7 @@ function QOL_GPS_Panel(_s) {
                 break;
             case "kind":
                 if (_s.kind == _c.index) QOL_Box(_c.x, _c.y, _c.w, _c.h, make_color_rgb(100, 83, 122));
-                QOL_GPS_Icon(QOL_GPS_PinSprite(_c.index), _cx, _cy, 14 * _z, _colour);
+                QOL_GPS_Icon(_s, _s.pinSprites[_c.index], _cx, _cy, 14 * _z, _colour);
                 break;
             case "rename":
             case "delete":
@@ -49,22 +56,26 @@ function QOL_GPS_DrawTargets(_s) {
         : QOL_GPS_MinimapView();
     var _inset = _full ? 0 : 5 * _z, _left = _view.left + _inset, _right = _view.right - _inset;
     var _top = _view.top + _inset, _bottom = _view.bottom - _inset;
-    var _scale = _view.scale / 16, _count = array_length(_s.targets);
+    var _mx = _view.x, _my = _view.y, _scale = _view.scale / 16;
+    var _targets = _s.targets, _count = array_length(_targets);
+    var _selection = is_undefined(_selectedTarget) ? -1 : _selectedTarget.category;
+    var _pinSize = (_full ? 12 : 9) * _z;
+    var _npcSize = _full ? min(12 * _z, max(4 * _z, _view.scale * 2)) : 5 * _z;
     for (var _i = 0; _i < _count; _i++) {
-        var _t = _s.targets[_i];
-        if (_t.category == 4 && (is_undefined(_selectedTarget) || _selectedTarget.category != 4)) continue;
-        var _x = _view.x + _t.x * _scale, _y = _view.y + _t.y * _scale;
-        if (_x < _left || _x > _right || _y < _top || _y > _bottom) continue;
-        var _selected = QOL_GPS_SameTarget(_selectedTarget, _t);
+        var _t = _targets[_i], _category = _t.category;
+        if (_category == 4 && _selection != 4) continue;
+        var _x = _mx + _t.x * _scale;
+        if (_x < _left || _x > _right) continue;
+        var _y = _my + _t.y * _scale;
+        if (_y < _top || _y > _bottom) continue;
+        var _selected = _selection == _category && QOL_GPS_SameTarget(_selectedTarget, _t);
         if (_selected) {
             draw_set_color(c_yellow);
             draw_circle(_x, _y, 8 * _z, true);
         }
-        if (_t.category == 4) continue;
-        var _iconSize = _t.category == 3 ? (_full ? 12 : 9) * _z
-            : (_full ? min(12 * _z, max(4 * _z, _view.scale * 2)) : 5 * _z);
-        QOL_GPS_Icon(_t.sprite, _x, _y, _iconSize,
-            _selected ? c_yellow : (_t.category == 0 ? c_aqua : c_white));
+        if (_category == 4) continue;
+        QOL_GPS_Icon(_s, _t.sprite, _x, _y, _category == 3 ? _pinSize : _npcSize,
+            _selected ? c_yellow : (_category == 0 ? c_aqua : c_white));
     }
 }
 
@@ -88,7 +99,7 @@ function QOL_GPS_Navigation(_s) {
     _x = _px + _dx * _ratio; _y = _py + _dy * _ratio;
     draw_sprite_ext(asset_get_index("sprGUIIngameArrowRight"), 0, _x, _y, _z, _z,
         point_direction(MY_PLAYER.x, MY_PLAYER.y, _t.x, _t.y), c_yellow, 1);
-    QOL_GPS_Icon(_t.sprite, _x, _y + 16 * _z, 12 * _z, c_yellow);
+    QOL_GPS_Icon(_s, _t.sprite, _x, _y + 16 * _z, 12 * _z, c_yellow);
 }
 
 function QOL_GPS_BossArrow(_x, _y, _angle, _z, _alpha) {
@@ -150,7 +161,7 @@ function QOL_GPS_Draw(_s) {
     if (_s.walkStatus == "") QOL_GPS_Navigation(_s);
     if (!_s.full) QOL_GPS_DrawBossCursors();
     QOL_GPS_Panel(_s);
-    if (!is_undefined(_s.drag) && _s.drag.moved) QOL_GPS_Icon(_s.selected.sprite, _s.input.x, _s.input.y, 14 * GUI_SCALE, c_yellow);
+    if (!is_undefined(_s.drag) && _s.drag.moved) QOL_GPS_Icon(_s, _s.selected.sprite, _s.input.x, _s.input.y, 14 * GUI_SCALE, c_yellow);
     draw_set_color(_colour); draw_set_alpha(_alpha);
 }
 

@@ -3,8 +3,12 @@ function QOL_CodexNative(_name) { return method(undefined, asset_get_index(_name
 function QOL_CodexItemId(_kind, _row, _item) {
     if (_kind == "cooking") return QOL_DiscoveryNamedId(_item,
         QOL_DiscoveryField(QOL_DiscoveryDB("COOK"), _row, "product"));
-    if (_kind == "cube" && array_length(_row) > 3 && is_array(_row[3]) && array_length(_row[3]) > 0)
-        return QOL_DiscoveryNamedId(_item, _row[3][0]);
+    if (_kind == "cube") {
+        // The inspector selects a CUBE database row. Only the runtime recipe
+        // carries [output, amount, callback, cubeId] after the three grid rows.
+        var _recipe = variable_global_get("__CUBE_RECIPES")[_row[0]];
+        return QOL_DiscoveryNamedId(_item, _recipe[3][0]);
+    }
     return -1;
 }
 
@@ -33,7 +37,9 @@ function QOL_CodexHint(_kind, _row) {
         _itemCount = array_length(_db);
         if (_hint.db != _db || _hint.itemCount != _itemCount) _same = false;
         _id = _same ? _hint.item : QOL_CodexItemId(_kind, _row, _item);
-        _known = _id <= 0 || _owner.itemKnown(_id, false);
+        _known = _id <= 0 || (_kind == "cube"
+            ? QOL_DiscoveryContains(variable_global_get("__PLAYER_FLAGS").knownCubeRecipes, _row[0])
+            : _owner.itemKnown(_id, false));
     }
     // Remember the selected ID even when it yields no hint. Unlock state remains live.
     if (!_same || _hint.db != _db) {
@@ -66,13 +72,18 @@ function QOL_CodexHint(_kind, _row) {
 }
 
 function QOL_CodexPlaceText(_kind, _places) {
-    var _names = QOL_DiscoveryNames(_places);
+    if (array_length(_places) == 0) return "";
+    // The third distinct name is enough to decide whether to show examples.
+    var _short = _kind == "upgrades" || _kind == "cube";
+    var _names = QOL_DiscoveryNames(_places, _short ? 3 : array_length(_places));
     if (array_length(_names) == 0) return "";
     var _zh = QOL_Language() == 1;
     var _place = _names[0];
-    if (_kind == "upgrades" && array_length(_names) > 2)
-        return _zh ? _place + "、" + _names[1] + "等地可能获得这件物品。"
-            : "May be found in places like " + _place + " or " + _names[1] + ".";
+    if (_short && array_length(_names) > 2) {
+        if (!_zh) return "May be found in places like " + _place + " or " + _names[1] + ".";
+        if (_kind == "cube") return "可能在" + _place + "、" + _names[1] + "等地获得";
+        return _place + "、" + _names[1] + "等地可能获得这件物品。";
+    }
     for (var _i = 1; _i < array_length(_names); _i++) _place += (_zh ? "、" : ", ") + _names[_i];
     switch (_kind) {
         case "mobs": return _zh ? _place + "可能有这个敌人" : "This enemy may appear in " + _place + ".";
@@ -153,16 +164,14 @@ function QOL_CodexDrawInspector(_gui, _kind, _original) {
         return;
     }
     if (_text == "") return method_call(_original, []);
-    QOL_EnsureChineseGlyphs(QOL_Model());
+    if (QOL_Language() == 1) QOL_EnsureChineseGlyphs(QOL_Model());
     if (_kind == "mobs") {
         var _g = variable_global_get("__LANG"), _state = global.__QOL_CodexDiscovery;
-        var _key = "K_NOTIFICATION_CODEX_DEFEAT_TO_UNLOCK";
         if (_state.langGrid != _g || _state.langLocale != variable_global_get("__LANG_ENUM")) {
             _state.langGrid = _g;
             _state.langLocale = variable_global_get("__LANG_ENUM");
-            _state.enemyTextRow = -1;
-            for (var _i = 0; _i < ds_grid_height(_g); _i++)
-                if (ds_grid_get(_g, 0, _i) == _key) { _state.enemyTextRow = _i; break; }
+            _state.enemyTextRow = ds_grid_value_y(_g, 0, 0, 0, ds_grid_height(_g) - 1,
+                "K_NOTIFICATION_CODEX_DEFEAT_TO_UNLOCK");
         }
         var _k = _state.enemyTextRow;
         if (_k < 0) return method_call(_original, []);

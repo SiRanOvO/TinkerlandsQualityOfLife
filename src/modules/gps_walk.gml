@@ -243,6 +243,7 @@ function QOL_GPS_WalkUpdate(_s) {
         _recovery = QOL_GPS_WalkLegProjection(_w, _point);
         _aligned = point_distance(_p.x, _p.y, _recovery[0], _recovery[1]) <= 1.5;
     }
+    var _stallUs = _w.moving && _w.recovering ? 140000 : 125000;
     if (!_w.moving || _turn || _aligned) {
         _w.bestDistance = _remaining; _w.progressAt = _now;
         _w.recovering = false;
@@ -255,9 +256,11 @@ function QOL_GPS_WalkUpdate(_s) {
                 _p.vSpeed = _speed * (_aim[1] - _p.y) / _len;
             }
         }
-    } else if (_remaining < _w.bestDistance - 1) {
+    } else if (_remaining < _w.bestDistance - 1 || (delta_time > _stallUs && _remaining < _w.bestDistance)) {
+        // One slow frame can consume the whole timeout before the next movement
+        // step. Count subpixel progress on that frame, but not a stationary foot.
         _w.bestDistance = _remaining; _w.progressAt = _now;
-    } else if (_now - _w.progressAt > (_w.recovering ? 140000 : 125000)) {
+    } else if (_now - _w.progressAt > _stallUs) {
         if (!_w.recovering && _w.index > 0) {
             // A side drift in a narrow turn needs re-centering, not a new route.
             _recovery = QOL_GPS_WalkLegProjection(_w, _point);
@@ -266,7 +269,7 @@ function QOL_GPS_WalkUpdate(_s) {
                 _w.progressAt = _now;
             }
         }
-        if (_now - _w.progressAt > 125000) {
+        if (_now - _w.progressAt > _stallUs) {
             QOL_GPS_WalkReplan(_s, _w, _point); return;
         }
     }

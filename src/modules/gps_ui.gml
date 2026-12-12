@@ -55,11 +55,12 @@ function QOL_GPS_MapPoint(_x, _y) {
 }
 
 function QOL_GPS_HitTarget(_s, _x, _y) {
-    var _best = undefined, _distance = 9 * GUI_SCALE;
-    for (var _i = array_length(_s.targets) - 1; _i >= 0; _i--) {
-        var _t = _s.targets[_i];
-        var _sx = MINIMAP.x + _t.x / 16 * MINIMAP.scale;
-        var _sy = MINIMAP.y + _t.y / 16 * MINIMAP.scale;
+    var _targets = _s.targets, _mx = MINIMAP.x, _my = MINIMAP.y, _scale = MINIMAP.scale / 16;
+    var _best = undefined, _distance = 9 * GUI_SCALE, _left = _x - _distance, _right = _x + _distance;
+    for (var _i = array_length(_targets) - 1; _i >= 0; _i--) {
+        var _t = _targets[_i], _sx = _mx + _t.x * _scale;
+        if (_sx < _left || _sx > _right) continue;
+        var _sy = _my + _t.y * _scale;
         var _d = point_distance(_x, _y, _sx, _sy);
         if (_d < _distance) { _best = _t; _distance = _d; }
     }

@@ -35,7 +35,7 @@ function QOL_AR_Layout(_s, _ctx, _gw, _gh) {
     var _options = [];
     if (_ctx.valid) _options = QOL_AR_Options(_s.catalog, _ctx.kind, _ctx.mana);
     if (array_length(_options) > 0 && !QOL_AR_HasTarget(_options, _s.target) && !_s.running) _s.target = _options[0].id;
-    var _h = (_s.collapsed ? 40 : 248 + 58 * max(1, array_length(_options))) * _scale;
+    var _h = (_s.collapsed ? 50 : 248 + 58 * max(1, array_length(_options))) * _scale;
     if (!_s.positioned) {
         _s.panelX = _gw - _w - 16 * _scale;
         _s.panelY = (_gh - _h) / 2;
@@ -55,8 +55,8 @@ function QOL_AR_Layout(_s, _ctx, _gw, _gh) {
     if (array_length(_options) == 0) _top += 58 * _scale;
     var _half = (_w - 29 * _scale) / 2;
     return {x: _x, y: _y, w: _w, h: _h, scale: _scale, options: _options, rows: _rows,
-        header: [_x, _y, _x + _w - 43 * _scale, _y + 40 * _scale],
-        collapse: [_x + _w - 35 * _scale, _y + 7 * _scale, _x + _w - 9 * _scale, _y + 32 * _scale],
+        header: [_x, _y, _x + _w - 52 * _scale, _y + 42 * _scale],
+        collapse: [_x + _w - 47 * _scale, _y + 12 * _scale, _x + _w - 21 * _scale, _y + 38 * _scale],
         coins: [_x + 11 * _scale, _top, _x + 11 * _scale + _half, _top + 29 * _scale],
         tokens: [_x + 18 * _scale + _half, _top, _x + _w - 11 * _scale, _top + 29 * _scale],
         start: [_x + 11 * _scale, _top + 38 * _scale, _x + _w - 11 * _scale, _top + 73 * _scale],
@@ -120,11 +120,6 @@ function QOL_AR_RestoreNativeUI(_s) {
 function QOL_AR_Frame(_s, _ctx, _input, _now, _gw, _gh) {
     _s.pointerX = _input.x;
     _s.pointerY = _input.y;
-    if (is_undefined(_ctx)) {
-        _s.dragging = false;
-        if (_s.running) QOL_AR_Stop(_s, "closed", "closed");
-        return false;
-    }
     var _layout = QOL_AR_Layout(_s, _ctx, _gw, _gh);
     var _inside = QOL_AR_Hit(_s.panel, _input.x, _input.y);
     if (!_input.focused || _input.cancel) {
@@ -192,6 +187,7 @@ function QOL_AR_Draw(_s, _ctx) {
     var _layout = QOL_AR_Layout(_s, _ctx, _gw, _gh);
     var _scale = _layout.scale;
     var _textScale = _scale * 1.4;
+    var _detailScale = max(1, _scale * 1.05);
     var _w = _layout.w;
     var _rowH = 58 * _scale;
     var _options = _layout.options;
@@ -210,9 +206,11 @@ function QOL_AR_Draw(_s, _ctx) {
     draw_set_alpha(1);
     draw_set_color(c_white);
     GUI.DrawContainer(_x, _y, _w, _h, _s.skin.panel, _scale * 1.5, false);
-    GUI.DrawText(_x + 16 * _scale, _y + 22 * _scale, _ui.title, 4, _cream, 1, _textScale);
+    GUI.DrawText(_x + 24 * _scale, _y + 25 * _scale, _ui.title, 4, _cream, 1, _textScale);
     QOL_AR_Button(_s, _layout.collapse, false, !_s.running, _scale);
-    GUI.DrawText(_x + _w - 22 * _scale, _y + 19.5 * _scale, _s.collapsed ? "+" : "-", 5, _cream, 1, _scale);
+    var _toggle = _layout.collapse;
+    GUI.DrawText((_toggle[0] + _toggle[2]) / 2, (_toggle[1] + _toggle[3]) / 2,
+        _s.collapsed ? "+" : "-", 5, _cream, 1, _scale);
     if (!_s.collapsed) {
         var _top = _y + 47 * _scale;
         var _current = _ui.slot;
@@ -229,9 +227,12 @@ function QOL_AR_Draw(_s, _ctx) {
             var _affixName = QOL_AR_AffixName(_row.id, _locale);
             var _title = (_selected ? "> " : "  ") + _affixName;
             var _titleColor = _selected ? _gold : _cream;
-            GUI.DrawText(_x + 20 * _scale, _top + 7 * _scale, _title, 7, _titleColor, 1, _textScale);
             var _details = QOL_AR_Details(_row, _locale);
-            GUI.DrawText(_x + 20 * _scale, _top + 27 * _scale, _details, 7, _muted, 1, _scale * 1.05);
+            var _wrapped = string_pos("\n", _details) > 0;
+            var _titleY = _top + (_wrapped ? 4 : 7) * _scale;
+            var _detailsY = _top + (_wrapped ? 18 : 27) * _scale;
+            GUI.DrawText(_x + 20 * _scale, _titleY, _title, 7, _titleColor, 1, _textScale);
+            GUI.DrawText(_x + 20 * _scale, _detailsY, _details, 7, _muted, 1, _detailScale);
             _top += _rowH;
         }
         if (array_length(_options) == 0) _top += _rowH;
@@ -249,15 +250,15 @@ function QOL_AR_Draw(_s, _ctx) {
         var _message = _ui.idle;
         if (variable_struct_exists(_ui, _s.message)) _message = variable_struct_get(_ui, _s.message);
         GUI.DrawText(_x + 16 * _scale, _top, _message, 7, _statusColor, 1, _textScale * 0.82);
-        _top += 24 * _scale;
+        _top += 20 * _scale;
         var _countText = _ui.attempts + string(_s.attempts);
         GUI.DrawText(_x + 16 * _scale, _top, _countText, 7, _muted, 1, _textScale * 0.85);
-        _top += 21 * _scale;
+        _top += 19 * _scale;
         var _amount = _s.spentPayment == 0 ? QOL_AR_Money(_s.spent, _locale) : QOL_AR_Number(_s.spent) + _ui.tokenUnit;
         var _spentText = _ui.spent + _amount;
         GUI.DrawText(_x + 16 * _scale, _top, _spentText, 7, _muted, 1, _textScale * 0.85);
-        _top += 22 * _scale;
-        GUI.DrawText(_x + 16 * _scale, _top, _ui.footer, 7, _muted, 1, _textScale * 0.85);
+        _top += 19 * _scale;
+        GUI.DrawText(_x + 21 * _scale, _top, _ui.footer, 7, _muted, 1, _textScale * 0.85);
     }
     draw_set_color(_oldColor);
     draw_set_alpha(_oldAlpha);
@@ -291,6 +292,14 @@ OnModDrawEnd(function() {
     var _s = QOL_AR_State();
     QOL_AR_RestoreNativeUI(_s);
     var _ctx = QOL_AR_Context();
+    if (is_undefined(_ctx)) {
+        // The native GUI can open between Draw End and Draw GUI End.
+        _s.pointerX = device_mouse_x_to_gui(0);
+        _s.pointerY = device_mouse_y_to_gui(0);
+        _s.dragging = false;
+        if (_s.running) QOL_AR_Stop(_s, "closed", "closed");
+        return;
+    }
     var _input = QOL_AR_ReadInput();
     var _gw = display_get_gui_width();
     var _gh = display_get_gui_height();

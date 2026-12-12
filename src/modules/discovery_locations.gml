@@ -51,11 +51,11 @@ function QOL_DiscoveryMatchesItem(_s, _value) {
     return _s.firstName;
 }
 
-function QOL_DiscoveryLootHas(_s, _entries, _insidePool) {
+function QOL_DiscoveryLootHas(_s, _entries, _insidePool, _collect = undefined) {
     if (!is_array(_entries)) return false;
     var _count = array_length(_entries);
     if (_count == 0) return false;
-    var _wanted = _s.item, _name = _s.name;
+    var _wanted = _s.item, _name = _s.name, _record = !is_undefined(_collect);
     var _itemScript = _s.itemScript, _poolScript = _s.poolScript, _poolRows = _s.pool.rows;
     var _poolCount = array_length(_poolRows), _col = _s.poolItemsCol;
     for (var _n = 0; _n < _count; _n++) {
@@ -64,10 +64,14 @@ function QOL_DiscoveryLootHas(_s, _entries, _insidePool) {
         var _kind = _e[4], _value = _e[0];
         // Most loot rows are unrelated to this item. Skip them before resolving IDs or weights.
         if (_kind == _itemScript) {
+            if (_record) variable_struct_set(_collect, string(_value), true);
             if (_value != _wanted && _value != _name) continue;
             if (QOL_DiscoveryNumber(_e[1]) && _e[1] > 0
                 && (_insidePool || (QOL_DiscoveryNumber(_e[3]) && _e[3] > 0))
-                && QOL_DiscoveryMatchesItem(_s, _value)) return true;
+                && QOL_DiscoveryMatchesItem(_s, _value)) {
+                _s.shortened = true;
+                return true;
+            }
             continue;
         }
         if (_kind != _poolScript) continue;
@@ -83,7 +87,7 @@ function QOL_DiscoveryLootHas(_s, _entries, _insidePool) {
         if (!_insidePool) { _s.visit++; _s.visited = []; }
         _s.seen[_id] = _s.visit;
         array_push(_s.visited, _id);
-        if (QOL_DiscoveryLootHas(_s, _row[_col], true)) {
+        if (QOL_DiscoveryLootHas(_s, _row[_col], true, _collect)) {
             _s.poolHits[_id] = 1;
             return true;
         }
@@ -110,7 +114,7 @@ function QOL_DiscoveryBiomeHasFish(_entries, _hits) {
     return false;
 }
 
-function QOL_DiscoveryWaterPlaces(_hits, _query) {
+function QOL_DiscoveryWaterPlaces(_hits, _query, _collect) {
     var _places = [];
     var _biome = QOL_DiscoveryDB("BIOME");
     var _rows = _biome.rows, _count = array_length(_rows), _loot = variable_struct_get(_biome.fields, "loot"),
@@ -119,7 +123,7 @@ function QOL_DiscoveryWaterPlaces(_hits, _query) {
         var _row = _rows[_i];
         if (!is_array(_row)) continue;
         var _size = array_length(_row);
-        if ((_loot < _size && QOL_DiscoveryLootHas(_query, _row[_loot], false))
+        if ((_loot < _size && QOL_DiscoveryLootHas(_query, _row[_loot], false, _collect))
             || (!is_undefined(_hits) && ((_fish < _size && QOL_DiscoveryBiomeHasFish(_row[_fish], _hits))
                 || (_chests < _size && QOL_DiscoveryBiomeHasFish(_row[_chests], _hits))))) array_push(_places, _i);
     }
@@ -159,26 +163,27 @@ function QOL_DiscoveryFishPlaces(_owner, _fish, _id) {
     return _id > 0 && _id < array_length(_cache.places) ? _cache.places[_id] ?? [] : [];
 }
 
-function QOL_DiscoveryItemPlaces(_id, _item) {
+function QOL_DiscoveryItemPlaces(_id, _item, _recent) {
     var _row = QOL_DiscoveryRow(_item, _id);
+    var _collect = is_undefined(_recent.possible) ? {} : undefined;
     // Pool reachability and its scratch table belong to this single selected item.
     var _pool = QOL_DiscoveryDB("ITEM_POOL"), _fish = QOL_DiscoveryDB("FISH");
     var _poolCount = array_length(_pool.rows);
     var _query = {item: _id, items: _item, name: is_array(_row) ? _row[1] : undefined, firstName: undefined,
         pool: _pool, poolItemsCol: variable_struct_get(_pool.fields, "items"),
         poolHits: array_create(_poolCount, 0), seen: array_create(_poolCount, 0),
-        visit: 0, visited: [],
+        visit: 0, visited: [], shortened: false,
         itemScript: asset_get_index("db_item"), poolScript: asset_get_index("db_item_pool")};
     var _fishRows = _fish.rows, _fishCount = array_length(_fishRows), _hits = undefined;
     var _fishLoot = variable_struct_get(_fish.fields, "loot");
     for (var _i = 1; _i < _fishCount; _i++) {
         var _source = _fishRows[_i];
         if (!is_array(_source) || array_length(_source) <= _fishLoot
-            || !QOL_DiscoveryLootHas(_query, _source[_fishLoot], false)) continue;
+            || !QOL_DiscoveryLootHas(_query, _source[_fishLoot], false, _collect)) continue;
         if (is_undefined(_hits)) _hits = array_create(_fishCount, false);
         _hits[_i] = true;
     }
-    var _places = QOL_DiscoveryWaterPlaces(_hits, _query);
+    var _places = QOL_DiscoveryWaterPlaces(_hits, _query, _collect);
     var _mob = QOL_DiscoveryDB("MOB"), _habitatCol = variable_struct_get(_mob.fields, "codex_biomes");
     var _lootCol = variable_struct_get(_mob.fields, "loot"), _limit = max(_habitatCol, _lootCol);
     var _mobRows = _mob.rows, _mobCount = array_length(_mobRows);
@@ -186,7 +191,7 @@ function QOL_DiscoveryItemPlaces(_id, _item) {
         var _row = _mobRows[_i];
         if (!is_array(_row) || array_length(_row) <= _limit) continue;
         var _habitats = _row[_habitatCol], _count = array_length(_habitats);
-        if (_count == 0 || !QOL_DiscoveryLootHas(_query, _row[_lootCol], false)) continue;
+        if (_count == 0 || !QOL_DiscoveryLootHas(_query, _row[_lootCol], false, _collect)) continue;
         for (var _j = 0; _j < _count; _j++) {
             var _e = _habitats[_j];
             if (is_array(_e) && array_length(_e) >= 2 && _e[1] > 0 && _e[0] != 0
@@ -198,20 +203,36 @@ function QOL_DiscoveryItemPlaces(_id, _item) {
     for (var _i = 1; _i < _islandCount; _i++) {
         var _row = _islandRows[_i];
         if (QOL_DiscoveryField(_island, _row, "item_list_reward_amount", 0) <= 0) continue;
-        if (QOL_DiscoveryMatchesItem(_query, QOL_DiscoveryField(_island, _row, "item_list_reward"))) array_push(_places, -_i);
+        var _reward = QOL_DiscoveryField(_island, _row, "item_list_reward");
+        if (!is_undefined(_collect)) variable_struct_set(_collect, string(_reward), true);
+        if (QOL_DiscoveryMatchesItem(_query, _reward)) array_push(_places, -_i);
     }
+    // A matching leaf can return before the next entry. Only a complete walk
+    // through the reachable pools can rule out other items on later requests.
+    if (!_query.shortened && !is_undefined(_collect)) _recent.possible = _collect;
     return _places;
 }
 
 function QOL_DiscoveryRecentItemPlaces(_owner, _id, _item) {
+    var _tables = [_item.rows, variable_global_get("__DB_ITEM_POOL"), variable_global_get("__DB_FISH"),
+        variable_global_get("__DB_BIOME"), variable_global_get("__DB_MOB"), variable_global_get("__DB_ISLAND")];
     var _recent = _owner.recentItems;
-    if (_recent.rows != _item.rows) {
-        _recent = {rows: _item.rows, places: {}, order: [], next: 0};
+    for (var _i = 0; _i < array_length(_tables); _i++) {
+        if (!is_undefined(_recent.rows) && _recent.rows[_i] == _tables[_i]
+            && _recent.counts[_i] == array_length(_tables[_i])) continue;
+        var _counts = [];
+        for (var _j = 0; _j < array_length(_tables); _j++) array_push(_counts, array_length(_tables[_j]));
+        _recent = {rows: _tables, counts: _counts, possible: undefined, places: {}, order: [], next: 0};
         _owner.recentItems = _recent;
+        break;
     }
     var _key = string(_id), _places = variable_struct_get(_recent.places, _key);
     if (!is_undefined(_places)) return _places;
-    _places = QOL_DiscoveryItemPlaces(_id, _item);
+    if (!is_undefined(_recent.possible) && !variable_struct_exists(_recent.possible, _key)) {
+        var _row = QOL_DiscoveryRow(_item, _id);
+        if (!is_array(_row) || !variable_struct_exists(_recent.possible, _row[1])) return [];
+    }
+    _places = QOL_DiscoveryItemPlaces(_id, _item, _recent);
     var _slot = _recent.next;
     if (_slot < array_length(_recent.order)) variable_struct_remove(_recent.places, _recent.order[_slot]);
     _recent.order[_slot] = _key;
@@ -235,9 +256,9 @@ function QOL_DiscoveryNpcPlace(_row) {
     return [];
 }
 
-function QOL_DiscoveryNames(_places) {
+function QOL_DiscoveryNames(_places, _limit) {
     var _biome = QOL_DiscoveryDB("BIOME"), _island = QOL_DiscoveryDB("ISLAND"), _names = [];
-    for (var _i = 0; _i < array_length(_places); _i++) {
+    for (var _i = 0; _i < array_length(_places) && array_length(_names) < _limit; _i++) {
         var _place = _places[_i], _db = _place < 0 ? _island : _biome;
         var _name = QOL_DiscoveryField(_db, QOL_DiscoveryRow(_db, abs(_place)), "name", "");
         if (is_string(_name) && _name != "" && _name != "Null" && _name != "undefined" && !QOL_DiscoveryContains(_names, _name))

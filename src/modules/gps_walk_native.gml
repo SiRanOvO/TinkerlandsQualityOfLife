@@ -89,6 +89,31 @@ function QOL_GPS_NativeQuery(_index, _w, _query) {
     return external_call(_index.find, _query, _bindings);
 }
 
+// A change elsewhere need not rebuild the island for an unobstructed short walk.
+// Check the entire bounding box of flight_sweep, including its one-pixel margin.
+function QOL_GPS_LiveDirectRoute(_w, _sx, _sy) {
+    if (_sx == _w.goalI && _sy == _w.goalJ) return undefined;
+    var _x = round(_w.player.phyX), _y = round(_w.player.phyY);
+    if (floor(_x / 16) != _sx || floor(_y / 16) != _sy) return undefined;
+    var _tx = _w.goalI * 16 + 8, _ty = _w.goalJ * 16 + 8;
+    var _l = floor((min(_x, _tx) + min(0, floor(_w.left)) - 1) / 16);
+    var _t = floor((min(_y, _ty) + min(0, floor(_w.top)) - 1) / 16);
+    var _r = floor((max(_x, _tx) + max(0, ceil(_w.right)) + 1) / 16);
+    var _b = floor((max(_y, _ty) + max(0, ceil(_w.bottom)) + 1) / 16);
+    var _width = _w.width;
+    if (_l < 0 || _t < 0 || _r >= _width || _b >= _w.height || (_r - _l + 1) * (_b - _t + 1) > 32) return undefined;
+
+    var _solid = _w.solid, _ids = _w.ids, _fog = _w.fog;
+    for (var _j = _t; _j <= _b; _j++) {
+        for (var _i = _l; _i <= _r; _i++) {
+            var _cell = _j * _width + _i;
+            if (ds_grid_get(_solid, _i, _j) != 0 || buffer_peek(_ids, _cell * 2, buffer_u16) != 65535
+                || buffer_peek(_fog, _cell * 4 + 3, buffer_u8) != 0) return undefined;
+        }
+    }
+    return {line: [[_x, _y], [_tx, _ty]]};
+}
+
 function QOL_GPS_NativeIndexed(_w, _sx, _sy) {
     var _index = variable_global_get("__QOLNativeIndex");
     if (array_length(_w.blockedEdges) > 0 || is_undefined(_index)) return undefined;
@@ -101,6 +126,10 @@ function QOL_GPS_NativeIndexed(_w, _sx, _sy) {
     var _query = ((_w.phased ? 1048576 : 0) + _sy * _w.width + _sx) * 1048576 + _w.goalJ * _w.width + _w.goalI;
     if (_index.ids == _w.ids && _index.tiles == _tiles && _index.fog == _w.fog) {
         _raw = QOL_GPS_NativeQuery(_index, _w, _query);
+        if (_raw == "dirty" && !_w.phased) {
+            var _direct = QOL_GPS_LiveDirectRoute(_w, _sx, _sy);
+            if (!is_undefined(_direct)) return _direct;
+        }
     }
     if (_raw == "dirty") {
         if (_w.phased) _tiles = variable_global_get("WORLD_BUFFER_TILE_ID")[_w.region];

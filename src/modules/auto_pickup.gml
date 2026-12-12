@@ -7,6 +7,7 @@ function QOL_AP_State() {
     var _s = {mode: _mode, blocked: [], extended: [], online: method(undefined, asset_get_index("net_is_connected")),
         icon: asset_get_index("sprItemBackpack"), mapIcon: asset_get_index("sprGUIIngameIconMap"),
         tipSprite: asset_get_index("sprGUIIngameContainer9SliceAltRounded"), rect: [0, 0, 0, 0], scale: 1,
+        layoutWidth: -1, layoutHeight: -1,
         visible: false, hovered: false, held: false, previousDown: false, shielded: false, savedInput: []};
     variable_global_set("__QOL_AutoPickup", _s);
     return _s;
@@ -41,9 +42,10 @@ function QOL_AP_RestoreDrops(_s) {
 
 function QOL_AP_UpdateDrops(_s, _player) {
     if (!instance_exists(objItem)) return;
-    var _mode = _s.mode, _region = _player.netRegion, _px = _player.x, _py = _player.y;
-    var _left = 0, _top = 0, _right = 0, _bottom = 0, _blocked = [], _extended = [];
-    if (_mode == 0) {
+    var _expanded = _s.mode == 0, _reduced = _s.mode == 1;
+    var _region = _player.netRegion, _px = _player.x, _py = _player.y;
+    var _left = _px - 24, _right = _px + 24, _top = 0, _bottom = 0, _blocked = [], _extended = [];
+    if (_expanded) {
         var _view = view_get_camera(0);
         _left = camera_get_view_x(_view);
         _top = camera_get_view_y(_view);
@@ -54,16 +56,14 @@ function QOL_AP_UpdateDrops(_s, _player) {
         if (netRegion != _region) continue;
         var _delay = pickupDelay;
         if (_delay > 0) continue;
-        var _allowed = false, _distance2 = 0;
-        if (_mode == 0) _allowed = x >= _left && x < _right && y >= _top && y < _bottom;
-        else if (_mode == 1) {
-            var _dx = x - _px;
-            if (abs(_dx) <= 24) {
-                var _dy = y - _py;
-                _distance2 = _dx * _dx + _dy * _dy;
-                _allowed = _distance2 <= 24 * 24;
-            }
-        }
+        var _allowed, _distance;
+        if (_expanded) {
+            _allowed = x >= _left && x < _right && y >= _top && y < _bottom;
+        } else if (_reduced && x >= _left && x <= _right) {
+            _distance = point_distance(x, y, _px, _py);
+            _allowed = _distance <= 24;
+        } else _allowed = false;
+
         if (!_allowed) {
             array_push(_blocked, id, _delay, followEase);
             pickupDelay = 1000;
@@ -71,14 +71,11 @@ function QOL_AP_UpdateDrops(_s, _player) {
             if (followEntity == _player) followEntity = noone;
         } else if (followEase >= 0) {
             followEntity = _player;
-            if (_mode == 0) {
-                var _dx = x - _px, _dy = y - _py;
-                _distance2 = _dx * _dx + _dy * _dy;
-            }
+            if (_expanded) _distance = point_distance(x, y, _px, _py);
             var _leash = followMaxDistance;
-            if (_distance2 >= sqr(_leash)) {
+            if (_distance >= abs(_leash)) {
                 array_push(_extended, id, _leash);
-                followMaxDistance = sqrt(_distance2) + 16;
+                followMaxDistance = _distance + 16;
             }
         }
     }
@@ -90,8 +87,7 @@ function QOL_AP_UpdateButton(_s) {
     var _input = QOL_NV_ReadInput();
     _s.visible = QOL_NV_Visible();
     _s.hovered = false;
-    if (_s.visible) {
-        QOL_NV_Layout(_s, display_get_gui_width(), display_get_gui_height());
+    if (_s.visible && QOL_NV_Layout(_s, display_get_gui_width(), display_get_gui_height())) {
         // Third position on the vertical strip, clear of both visual controls.
         _s.rect[1] += round(36 * _s.scale);
         _s.rect[3] += round(36 * _s.scale);

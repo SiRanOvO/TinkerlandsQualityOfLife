@@ -46,13 +46,15 @@ function QOL_Model() {
         QOL_Setting("main_island_banners", ["Banner Range Adjustment", "旗帜生效范围修改"], ["A monster banner blocks matching natural spawns across this save's islands, without affecting statues.", "任意岛放下一面怪物旗帜，就阻止对应怪物在本存档各岛自然生成，不影响雕像。"], true),
         QOL_Setting("chest_monster_fuel", ["Fuel Machine Chest Supply", "自动燃料取用"], ["Use Monster Fuel from chests within three tiles of a wired Fuel Machine.", "燃料机可自动取用三格内箱子的怪物燃料。"], true)
     ];
+    var _byId = {};
     ini_open("sirans_qol.ini");
     for (var _i = 0; _i < array_length(_entries); _i++) {
         var _entry = _entries[_i];
         _entry.enabled = ini_read_real("features", _entry.id, _entry.enabled) != 0;
+        variable_struct_set(_byId, _entry.id, _entry);
     }
     ini_close();
-    var _s = {entries: _entries, questText: _questText, providers: [], conflicts: [], controller: undefined, revision: 0,
+    var _s = {entries: _entries, byId: _byId, questText: _questText, providers: [], conflicts: [], controller: undefined, revision: 0,
         menuIndex: -1, language: -1, chineseFont: -1, fontLocale: -1, fontRevision: -1, menuRevision: -1,
         tabPage: 0, selected: 0, optionOffset: 0, groups: [], values: [],
         integerSlider: undefined, sliderDrag: undefined,
@@ -93,11 +95,8 @@ function QOL_HasConflict() {
 function QOL_Enabled(_key) {
     var _s = QOL_Model();
     if (array_length(_s.conflicts) > 0) return false;
-    for (var _i = 0; _i < array_length(_s.entries); _i++) {
-        var _entry = _s.entries[_i];
-        if (_entry.id == _key) return _entry.enabled;
-    }
-    return false;
+    var _entry = variable_struct_get(_s.byId, _key);
+    return !is_undefined(_entry) && _entry.enabled;
 }
 
 function QOL_MigrateVisualSettings() {

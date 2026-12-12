@@ -6,7 +6,7 @@ function QOL_GPS_State() {
     ini_close();
     var _s = {filters: _filters, kind: -1,
         scope: "", path: "", pins: [], nativeEdits: [], originalMarkers: undefined, nameLocale: -1, nextId: 1, storageError: false,
-        markerRevision: 0, fixedTargets: undefined, editLookup: undefined,
+        markerRevision: 0, fixedTargets: undefined, editLookup: undefined, iconGeometry: {},
         pinSprites: [asset_get_index("sprGUIIngameIconPOI"), asset_get_index("sprGUIIngameIconStorage"),
             asset_get_index("sprItemMineralRawCopper"), asset_get_index("sprGUIIngameIconBoss"),
             asset_get_index("sprGUIIngameIconTeleport"), asset_get_index("sprGUIIngameIconCheck"), asset_get_index("sprTombStone")],
@@ -192,11 +192,13 @@ OnModUpdate(function() {
     if (@GPS_NATIVE_ENABLED@) QOL_GPS_NativeWarm();
     var _now = get_timer();
     if (_now >= _s.scanAt) { QOL_GPS_Scan(_s); _s.scanAt = _now + 200000; }
-    _s.targets = QOL_GPS_Targets(_s);
-    QOL_GPS_UpdateSelection(_s);
     _s.full = MINIMAP.fullscreen;
     _s.visible = _s.full || QOL_NV_Visible();
-    if (!_s.visible) _s.drag = undefined;
+    // Only the map needs the list. Keep tracking the selected entity and
+    // finishing captured gestures even when a menu hides the HUD.
+    if (_s.visible) _s.targets = QOL_GPS_Targets(_s);
+    else _s.drag = undefined;
+    QOL_GPS_UpdateSelection(_s);
     QOL_GPS_Input(_s);
     QOL_GPS_WalkUpdate(_s);
 });

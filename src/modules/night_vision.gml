@@ -14,7 +14,7 @@ function QOL_NV_State() {
     var _cables = QOL_NV_LoadSetting("show_cables", 1);
     var _s = {enabled: _enabled, showCables: _cables, cableAvailable: false, hiddenCableBuffs: [],
         cableBuffPlayer: noone, originalPlayerBuffs: undefined,
-        visible: false, hovered: 0, held: false,
+        visible: false, hovered: 0, held: false, layoutWidth: -1, layoutHeight: -1,
         previousDown: false, rect: [0, 0, 0, 0], cableRect: [0, 0, 0, 0], scale: 1, light: undefined,
         lightSaved: false, oldAmbient: 0, lowPlayer: noone, oldLowLight: undefined,
         shielded: false, savedInput: [],
@@ -123,9 +123,9 @@ function QOL_NV_Visible() {
         if (is_struct(_debug) && variable_struct_exists(_debug, "guiEnabled") && !_debug.guiEnabled) return false;
     }
     // Keep the existing menus' pointer handling and layout intact.
-    var _menus = ["objGUIReforgeController", "objGUIMenuController", "objGUIMapChartController"];
+    var _menus = global.__QOL_HUDMenus;
     for (var _i = 0; _i < array_length(_menus); _i++) {
-        var _object = asset_get_index(_menus[_i]);
+        var _object = _menus[_i];
         if (_object != -1 && instance_exists(_object)) return false;
     }
     return true;
@@ -135,6 +135,9 @@ function QOL_NV_Layout(_s, _gw, _gh) {
     var _scale = GUI_SCALE;
     if (!is_real(_scale) || _scale <= 0) _scale = _gh / 360;
     _scale = clamp(_scale, 1, min(_gw / 180, _gh / 150));
+    if (_s.layoutWidth == _gw && _s.layoutHeight == _gh && _s.scale == _scale) return false;
+    _s.layoutWidth = _gw;
+    _s.layoutHeight = _gh;
     _s.scale = _scale;
     // Keep the native 16-pixel icon size, beside the minimap's upper-left corner.
     // The native minimap frame begins at (guiWidth - 110 * scale, 6 * scale).
@@ -151,6 +154,7 @@ function QOL_NV_Layout(_s, _gw, _gh) {
     // Use the native toolbar's centre-to-centre pitch, vertically.
     var _cableY = round(_top + 18 * _scale);
     _s.cableRect = [_x, _cableY, _x + _w, _cableY + _h];
+    return true;
 }
 
 function QOL_NV_Cached(_key) {
@@ -336,6 +340,9 @@ function QOL_NV_SubmitTooltip(_s) {
 }
 
 OnModLoad(function() {
+    // GPS and pickup also use this visibility check when Night Vision is disabled.
+    global.__QOL_HUDMenus = [asset_get_index("objGUIReforgeController"),
+        asset_get_index("objGUIMenuController"), asset_get_index("objGUIMapChartController")];
     if (!QOL_Enabled("night_vision")) return;
     QOL_NV_State();
     show_debug_message("NightVision: loaded 1.1.0");
