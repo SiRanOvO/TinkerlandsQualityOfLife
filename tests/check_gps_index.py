@@ -75,6 +75,74 @@ def check_case(prepare, find, live, rng):
     assert find(f'0 0 0 0 0 {bindings}'.encode()) == b'dirty'
 
 
+def check_edits(prepare, find, live):
+    """Successive versions of one map, with both walking and phasing queries."""
+    w, h = 19, 13
+    cells = {(x, y) for x in range(w) for y in range(h)}
+    ids = (ctypes.c_uint16 * (w*h))()
+    tiles = (ctypes.c_uint16 * (w*h))()
+    fog = (ctypes.c_uint8 * (w*h*4))()
+    types = (ctypes.c_uint8 * 3)(0, 1, 2)
+    pointers = f'{ctypes.addressof(ids)} {ctypes.addressof(tiles)}'
+    options = f'0 3 {pointers} {ctypes.addressof(types)}'.encode()
+
+    def update(blocked, walls, doors):
+        data = bytearray(struct.pack('<III', 603, w, h))
+        for x in range(w):
+            for y in range(h):
+                p = x, y
+                ids[y*w+x] = 1 if p in walls else 2 if p in doors else 0
+                data.extend(struct.pack('<Id', 0, -float(p in blocked or p in walls or p in doors)))
+        assert prepare(data.hex().encode(), options) == b'ok'
+
+    def verify(start, goal, mode, allowed, doors):
+        request = f'{mode} {start[0]} {start[1]} {goal[0]} {goal[1]} {pointers}'
+        path = [(x//16,y//16) for x,y in json.loads(find(request.encode()))]
+        expected = shortest(start, {goal}, allowed, set(), doors)
+        if math.isinf(expected):
+            assert not path
+            return
+        assert path[0] == start and path[-1] == goal
+        cost = 0
+        for (x,y),(a,b) in zip(path,path[1:]):
+            n = max(abs(a-x),abs(b-y))
+            assert n and abs(a-x) in (0,n) and abs(b-y) in (0,n)
+            dx,dy = (a-x)//n,(b-y)//n
+            for _ in range(n):
+                step = x+dx,y+dy
+                cost += dict(neighbors((x,y),allowed,set(),doors))[step]
+                x,y = step
+        assert math.isclose(cost,expected)
+
+    update(set(),set(),set())
+    # An unrelated request must not consume the change. Blocking only the
+    # flank of a diagonal must invalidate that diagonal on the next request.
+    update({(6,5)},set(),set())
+    verify((1,1),(17,1),0,cells-{(6,5)},set())
+    verify((2,2),(10,10),0,cells-{(6,5)},set())
+    rng = random.Random(4162)
+    wall = {(9,y) for y in range(h)}
+    for i in range(40):
+        obstacles = set(rng.sample(sorted(cells-wall), 26))
+        obstacles.discard((1,6))
+        obstacles.discard((17,6))
+        door = {(9,6)}
+        for blocked,walls,doors in [(set(),wall-door,set()),(obstacles,wall-door,set()),
+                                    (obstacles,wall,set()),(obstacles,wall-door,door)]:
+            update(blocked,walls,doors)
+            verify((1,6),(17,6),1,cells-walls,set())
+            verify((1,6),(17,6),0,cells-walls-blocked,doors)
+    update(set(),set(),set())
+    update({(9,6)},set(),set())
+    packed = float((6*w+1)*(1<<20)+6*w+17)
+    args = f'{pointers} {ctypes.addressof(fog)} 2 8 8 24 104 58 59 70 65'.encode()
+    result = json.loads(live(packed,args))
+    line = result['line'] if isinstance(result,dict) else result
+    assert len(line)>2 and line[-1]==[280,104]
+    update(set(),set(),set())
+    assert json.loads(live(packed,args)) == {'line': [[24,104],[280,104]]}
+
+
 def check_flight(prepare, live):
     w = h = 16
     start, goal = (2, 4), (12, 8)
@@ -182,7 +250,8 @@ if __name__ == '__main__':
     rng = random.Random(9872)
     for _ in range(800):
         check_case(prepare, find, live, rng)
+    check_edits(prepare, find, live)
     check_flight(prepare, live)
     check_any_angle(prepare, live)
     check_frontier(prepare, live)
-    print('800 indexed maps; both profiles shorten wall detours, stop at the safe frontier, and honor live fog splits and openings.')
+    print('800 indexed maps and successive terrain edits; both profiles shorten wall detours, stop at the safe frontier, and honor live fog splits and openings.')

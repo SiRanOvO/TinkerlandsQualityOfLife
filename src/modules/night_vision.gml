@@ -212,7 +212,10 @@ function QOL_NV_Hit(_input, _r) {
 
 // A press toggles once; a held click remains captured even after leaving the button.
 function QOL_NV_Frame(_s, _input, _visible, _gw, _gh) {
-    QOL_NV_Layout(_s, _gw, _gh);
+    if (QOL_NV_Layout(_s, _gw, _gh)) {
+        _s.eyeDraw = QOL_NV_IconLayout(_s.rect, _s.icon, _s.scale);
+        _s.cableDraw = QOL_NV_IconLayout(_s.cableRect, _s.cableIcon, _s.scale);
+    }
     _s.visible = _visible;
     _s.hovered = 0;
     var _capture = _s.held;
@@ -282,48 +285,19 @@ function QOL_NV_ApplyLight(_s) {
     _light.SetAmbientColor(c_white);
 }
 
-function QOL_NV_Draw(_s) {
-    if (!_s.visible || !QOL_NV_Visible()) return;
-    var _oldColor = draw_get_color();
-    var _oldAlpha = draw_get_alpha();
-    draw_set_color(c_white);
-    draw_set_alpha(1);
-    QOL_NV_DrawIcon(_s.rect, _s.icon, _s.scale, _s.enabled);
-    QOL_NV_DrawIcon(_s.cableRect, _s.cableIcon, _s.scale, _s.cableAvailable && _s.showCables);
-    draw_set_color(_oldColor);
-    draw_set_alpha(_oldAlpha);
+function QOL_NV_IconLayout(_r, _icon, _scale) {
+    var _iw = sprite_get_width(_icon), _ih = sprite_get_height(_icon);
+    var _z = 16 * _scale / max(_iw, _ih);
+    var _x = round((_r[0] + _r[2] - _iw * _z) / 2 + sprite_get_xoffset(_icon) * _z);
+    var _y = round((_r[1] + _r[3] - _ih * _z) / 2 + sprite_get_yoffset(_icon) * _z);
+    return {sprite: _icon, x: _x, y: _y, scale: _z, shadow: make_color_rgb(24, 15, 30),
+        offset: max(1, round(_scale))};
 }
 
-function QOL_NV_DrawSplitIconLayer(_icon, _width, _height, _x, _y, _scale, _colour, _bright, _dim) {
-    // Split source pixels along the rising diagonal, without blending one half over the other.
-    for (var _row = 0; _row < _height; _row++) {
-        var _cut = round(_width * (1 - (_row + 0.5) / _height));
-        var _dstY = _y + _row * _scale;
-        if (_cut > 0) draw_sprite_part_ext(_icon, 0, 0, _row, _cut, 1, _x, _dstY, _scale, _scale, _colour, _bright);
-        if (_cut < _width) draw_sprite_part_ext(_icon, 0, _cut, _row, _width - _cut, 1,
-            _x + _cut * _scale, _dstY, _scale, _scale, _colour, _dim);
-    }
-}
-
-function QOL_NV_DrawIcon(_r, _icon, _scale, _enabled, _diagonal = false) {
-    var _iw = sprite_get_width(_icon);
-    var _ih = sprite_get_height(_icon);
-    var _iconScale = 16 * _scale / max(_iw, _ih);
-    var _ix = round((_r[0] + _r[2] - _iw * _iconScale) / 2 + sprite_get_xoffset(_icon) * _iconScale);
-    var _iy = round((_r[1] + _r[3] - _ih * _iconScale) / 2 + sprite_get_yoffset(_icon) * _iconScale);
-    var _shadow = make_color_rgb(24, 15, 30);
-    var _shadowOffset = max(1, round(_scale));
-    if (_diagonal) {
-        var _left = _ix - sprite_get_xoffset(_icon) * _iconScale;
-        var _top = _iy - sprite_get_yoffset(_icon) * _iconScale;
-        QOL_NV_DrawSplitIconLayer(_icon, _iw, _ih, _left + _shadowOffset, _top + _shadowOffset,
-            _iconScale, _shadow, 0.7, 0.4);
-        QOL_NV_DrawSplitIconLayer(_icon, _iw, _ih, _left, _top, _iconScale, c_white, 1, 0.55);
-        return;
-    }
-    draw_sprite_ext(_icon, 0, _ix + _shadowOffset, _iy + _shadowOffset,
-        _iconScale, _iconScale, 0, _shadow, _enabled ? 0.7 : 0.4);
-    draw_sprite_ext(_icon, 0, _ix, _iy, _iconScale, _iconScale, 0, c_white, _enabled ? 1 : 0.55);
+function QOL_NV_DrawIcon(_d, _enabled) {
+    draw_sprite_ext(_d.sprite, 0, _d.x + _d.offset, _d.y + _d.offset,
+        _d.scale, _d.scale, 0, _d.shadow, _enabled ? 0.7 : 0.4);
+    draw_sprite_ext(_d.sprite, 0, _d.x, _d.y, _d.scale, _d.scale, 0, c_white, _enabled ? 1 : 0.55);
 }
 
 function QOL_NV_SubmitTooltip(_s) {
@@ -385,9 +359,23 @@ OnModDrawGUI(function() {
 });
 
 OnModDrawGUIEnd(function() {
-    if (!QOL_Enabled("night_vision")) return;
-    var _s = QOL_NV_State();
-    QOL_NV_RestoreLight(_s);
-    QOL_NV_RestoreInput(_s);
-    QOL_NV_Draw(_s);
+    var _vision = QOL_Enabled("night_vision"), _pickup = QOL_Enabled("auto_pickup");
+    if (_vision) {
+        var _v = QOL_NV_State();
+        QOL_NV_RestoreLight(_v);
+        QOL_NV_RestoreInput(_v);
+        _vision = _v.visible;
+    }
+    if (_pickup) {
+        var _a = QOL_AP_State();
+        QOL_NV_RestoreInput(_a);
+        _pickup = _a.visible;
+    }
+    // The map or a menu may have opened after Update. Check once for the whole strip.
+    if ((!_vision && !_pickup) || !QOL_NV_Visible()) return;
+    if (_vision) {
+        QOL_NV_DrawIcon(_v.eyeDraw, _v.enabled);
+        QOL_NV_DrawIcon(_v.cableDraw, _v.cableAvailable && _v.showCables);
+    }
+    if (_pickup) QOL_AP_DrawButton(_a);
 });

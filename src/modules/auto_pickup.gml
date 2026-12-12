@@ -91,6 +91,8 @@ function QOL_AP_UpdateButton(_s) {
         // Third position on the vertical strip, clear of both visual controls.
         _s.rect[1] += round(36 * _s.scale);
         _s.rect[3] += round(36 * _s.scale);
+        _s.buttonDraw = QOL_NV_IconLayout(_s.rect, _s.icon, _s.scale);
+        _s.split = undefined;
     }
     if (_s.visible && _input.focused) {
         _s.hovered = QOL_NV_Hit(_input, _s.rect);
@@ -131,11 +133,38 @@ function QOL_AP_DrawTooltip(_s) {
     GUI.DrawText(_x + 7 * _z, _cy, _label, 4, c_white, 1, _z);
 }
 
-OnModDrawGUIEnd(function() {
-    if (!QOL_Enabled("auto_pickup")) return;
-    var _s = QOL_AP_State();
-    QOL_NV_RestoreInput(_s);
-    if (!_s.visible || !QOL_NV_Visible()) return;
-    QOL_NV_DrawIcon(_s.rect, _s.icon, _s.scale, _s.mode != 2, _s.mode == 1);
+function QOL_AP_SplitRows(_d) {
+    var _icon = _d.sprite, _z = _d.scale;
+    var _left = _d.x - sprite_get_xoffset(_icon) * _z;
+    var _top = _d.y - sprite_get_yoffset(_icon) * _z;
+    var _w = sprite_get_width(_icon), _h = sprite_get_height(_icon);
+    var _rows = [];
+    // Keep the original source strips and draw order. Resampling an intermediate
+    // surface changes edge pixels at fractional GUI scales.
+    for (var _layer = 0; _layer < 2; _layer++) {
+        var _offset = _layer ? 0 : _d.offset;
+        var _colour = _layer ? c_white : _d.shadow;
+        var _bright = _layer ? 1 : 0.7, _dim = _layer ? 0.55 : 0.4;
+        var _x = _left + _offset;
+        for (var _row = 0; _row < _h; _row++) {
+            var _cut = round(_w * (1 - (_row + 0.5) / _h));
+            var _y = _top + _offset + _row * _z;
+            if (_cut > 0) array_push(_rows, [0, _row, _cut, _x, _y, _colour, _bright]);
+            if (_cut < _w) array_push(_rows, [_cut, _row, _w - _cut, _x + _cut * _z, _y, _colour, _dim]);
+        }
+    }
+    return _rows;
+}
+
+function QOL_AP_DrawButton(_s) {
+    var _d = _s.buttonDraw;
+    if (_s.mode == 1) {
+        if (is_undefined(_s.split)) _s.split = QOL_AP_SplitRows(_d);
+        var _rows = _s.split, _count = array_length(_rows), _icon = _d.sprite, _z = _d.scale;
+        for (var _i = 0; _i < _count; _i++) {
+            var _r = _rows[_i];
+            draw_sprite_part_ext(_icon, 0, _r[0], _r[1], _r[2], 1, _r[3], _r[4], _z, _z, _r[5], _r[6]);
+        }
+    } else QOL_NV_DrawIcon(_d, _s.mode != 2);
     if (_s.hovered) QOL_AP_DrawTooltip(_s);
-});
+}
