@@ -27,6 +27,10 @@ function QOL_PhaseBlocked(_s, _x, _y) {
 function QOL_PhaseFinish(_s) {
     var _p = _s.player;
     if (!instance_exists(_p)) return;
+    if (!is_undefined(_s.originalTile)) {
+        if (_p.currentTileData == _s.flightTile) _p.currentTileData = _s.originalTile;
+        _s.originalTile = undefined;
+    }
     var _dx = _p.phyX - _s.x, _dy = _p.phyY - _s.y;
     if (_p.netRegion != _s.region || (_dx == 0 && _dy == 0)) return;
     var _steps = max(1, ceil(max(abs(_dx), abs(_dy))));
@@ -53,7 +57,7 @@ OnModLoad(function() {
     global.__QOL_Phase = {player: noone, getID: method(undefined, asset_get_index("world_get_interactable_id_ij")),
         isWall: method(undefined, asset_get_index("world_interactable_is_wall")),
         online: method(undefined, asset_get_index("net_is_connected")),
-        model: _model, setting: _setting,
+        model: _model, setting: _setting, originalTile: undefined, tileFields: variable_global_get("__STR_E_TILE_DATA"),
         left: sprite_get_bbox_left(_mask) - _ox, top: sprite_get_bbox_top(_mask) - _oy,
         right: sprite_get_bbox_right(_mask) - _ox + 1, bottom: sprite_get_bbox_bottom(_mask) - _oy + 1};
 });
@@ -68,6 +72,14 @@ OnModUpdate(function() {
     if (!instance_exists(_p) || !QOL_PhaseRiding(_p)) return;
     if (!_p.collides || !MINIMAP.initialized || !surface_exists(MINIMAP.surfaceWorld)) return;
     _s.player = _p;
+    var _tile = _p.currentTileData, _fields = _s.tileFields;
+    if (is_array(_tile) && _tile[_fields.speed] < 100) {
+        _s.originalTile = _tile;
+        _s.flightTile = array_create(array_length(_tile));
+        array_copy(_s.flightTile, 0, _tile, 0, array_length(_tile));
+        _s.flightTile[_fields.speed] = 100;
+        _p.currentTileData = _s.flightTile;
+    }
     _s.region = _p.netRegion;
     _s.x = _p.phyX; _s.y = _p.phyY;
     _s.cols = surface_get_width(MINIMAP.surfaceWorld); _s.rows = surface_get_height(MINIMAP.surfaceWorld);

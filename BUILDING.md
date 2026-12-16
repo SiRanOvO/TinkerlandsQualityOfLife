@@ -1,6 +1,8 @@
 # 构建与接入 / Build and integrate
 
 The release uses Python 3 and an x64 Windows GCC toolchain (MinGW-w64).
+Keep both `siranlib.py` and `src/siranlib.gml` in the source checkout. The latter supplies `QOL_Language` and `QOL_Hit` to the settings, discovery and GPS code. Both files are local snapshots so builds and installations work without a separate SiRanLib checkout or Mod.
+
 From the repository root:
 
 ```text

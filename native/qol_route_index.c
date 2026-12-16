@@ -26,7 +26,7 @@ static struct {
     int width, height, count, stride, capacity, heap_size, heap_capacity;
     unsigned generation;
     uint16_t *ids, *tiles;
-    unsigned char *walls, *updated;
+    unsigned char *walls, *updated, *phase_updated;
     int top;
     Graph graphs[MODE_COUNT];
     Record *records;
@@ -91,6 +91,7 @@ static void clear_graph(Graph *g) {
 static void release(void) {
     for (int i = 0; i < MODE_COUNT; ++i) clear_graph(&index_data.graphs[i]);
     free(index_data.updated);
+    free(index_data.phase_updated);
     free(index_data.ids); free(index_data.tiles); free(index_data.records); free(index_data.walls);
     free(index_data.heap); free(index_data.corners); free(index_data.output);
     free(index_data.route); free(index_data.dist); free(index_data.next); free(index_data.live_component);
@@ -131,13 +132,49 @@ static int allocate_index(int w, int h, int count) {
 
 static int rebuild_walk(void) {
     Graph *base = &index_data.graphs[0];
+    int initial = !base->open;
     clear_graph(base);
     base->open = index_data.updated;
     index_data.updated = NULL;
-    if (!prepare_graph(base,0,index_data.walls,0)) { release(); return 0; }
-    prepare_potentials(base);
+    if (!prepare_graph(base,0)) { release(); return 0; }
+    if (initial) prepare_potentials(base);
     return 1;
 }
+
+static int update_phase(void) {
+    Graph *phase = &index_data.graphs[1];
+    int size = index_data.capacity, stride = index_data.stride;
+    unsigned char *open = index_data.phase_updated;
+    if (!open) open = calloc(size,1);
+    if (!open) return 0;
+    index_data.phase_updated = NULL;
+    int rebuild = !phase->open;
+    for (int key = stride; key < size - stride; ++key) {
+        open[key] = !index_data.walls[key] && (!index_data.top || !index_data.walls[key-stride]);
+        if (!rebuild && open[key] && !phase->open[key]) rebuild = 1;
+    }
+    if (rebuild) {
+        clear_graph(phase);
+        phase->open = open;
+        return prepare_graph(phase,1);
+    }
+    if (memcmp(open,phase->open,size)) index_data.phase_updated = open;
+    else free(open);
+    return 1;
+}
+
+static const char *finish_update(int phase_changed, int rebuild, int added) {
+    if (phase_changed && !update_phase()) { release(); return ""; }
+    if (rebuild) {
+        if (!rebuild_walk()) return "";
+    } else if (!added) {
+        free(index_data.updated);
+        index_data.updated = NULL;
+    }
+    return "ok";
+}
+
+#include "qol_route_edits.h"
 
 __declspec(dllexport) const char *qol_route_prepare(const char *grid, const char *query) {
     unsigned format, w, h;
@@ -185,18 +222,7 @@ __declspec(dllexport) const char *qol_route_prepare(const char *grid, const char
             else rebuild = 1;
         }
     }
-    if (phase_changed) {
-        clear_graph(phase);
-        phase->open = calloc(n,1);
-        if (!phase->open || !prepare_graph(phase,1,walls,top)) { release(); return ""; }
-    }
-    if (rebuild) {
-        if (!rebuild_walk()) return "";
-    } else if (!added) {
-        free(index_data.updated);
-        index_data.updated = NULL;
-    }
-    return "ok";
+    return finish_update(phase_changed,rebuild,added);
 }
 
 #include "qol_route_search.h"
@@ -208,8 +234,6 @@ static int nearby_solids(const Graph *g, int x, int y) {
             if (j < 0 || i < 0 || j >= index_data.height || i >= index_data.width || !g->open[key_at(i,j)]) ++count;
     return count;
 }
-
-#include "qol_route_frontier.h"
 
 static int collect_corners(int start, int goal, const unsigned char *fog, const unsigned char *updated) {
     int n = 0, direction_x = 0, direction_y = 0;
@@ -242,6 +266,8 @@ static int collect_corners(int start, int goal, const unsigned char *fog, const 
     return n;
 }
 
+#include "qol_route_frontier.h"
+
 static const char *straight_result(FlightPoint from, FlightPoint to, int partial) {
     static char straight[128];
     snprintf(straight,sizeof straight,"{\"line\":[[%d,%d],[%d,%d]]%s}",from.x,from.y,to.x,to.y,
@@ -266,8 +292,8 @@ static const char *search_index(unsigned mode, unsigned sx, unsigned sy, unsigne
     if (live_fog && !fog) return "";
     Graph *g = &index_data.graphs[mode];
     int start = key_at(sx,sy), requested = key_at(gx,gy), goal = requested;
-    const unsigned char *updated = mode ? NULL : index_data.updated;
-    if (updated && (!updated[start] || !updated[requested])) return NULL;
+    const unsigned char *updated = mode ? index_data.phase_updated : index_data.updated;
+    if (updated && !updated[start]) return "";
     unsigned flight = fog ? (unsigned)number(&bindings) : 0;
     int ax = 8, ay = 8;
     int around_count = 0;
@@ -297,7 +323,7 @@ static const char *search_index(unsigned mode, unsigned sx, unsigned sy, unsigne
         }
     }
     if (!g->open[start] || (fog && !cell_visible(fog,start))) return "";
-    if (!allow_closest && !g->open[goal]) return "";
+    if (!allow_closest && !(updated ? updated : g->open)[goal]) return "";
     int n, reverse;
     const int *live = NULL;
     FlightMap edge_map=m;
@@ -310,11 +336,18 @@ static const char *search_index(unsigned mode, unsigned sx, unsigned sy, unsigne
     }
     for (;;) {
         const int *component = live ? live : g->component;
-        partial = component[requested]!=component[start] || (fog && !cell_visible(fog,requested));
+        partial = component[requested]!=component[start] || (fog && !cell_visible(fog,requested)) || (updated && !updated[requested]);
         if (partial) {
-            if (updated) return NULL;
-            if (!allow_closest) return g->component[requested]!=g->component[start] ? "[]" : "";
+            if (!allow_closest) return !fog || g->component[requested]!=g->component[start] ? "[]" : "";
+            if (updated && !live) {
+                live = live_region(g,start,fog,updated);
+                continue;
+            }
             Frontier edge = frontier_find(g,&edge_map,component,start,ax,ay,from,click);
+            if (!live && edge.fog_cut) {
+                live = live_region(g,start,fog,updated);
+                continue;
+            }
             if (edge.key<0) return "";
             goal = edge.key; landing = edge.point;
             if (flight_clear(&edge_map,from,landing)) return straight_result(from,landing,1);
@@ -327,13 +360,10 @@ static const char *search_index(unsigned mode, unsigned sx, unsigned sy, unsigne
         int found=find_path(g,a,z,coord_x(z),coord_y(z),live);
         if (found == -2) return "";
         if (found == -1) return "[]";
-        n=collect_corners(a,z,live ? NULL : fog,updated);
-        if (n < 0) return NULL;
-        if (n) break;
-        if (!allow_closest) return "";
-        memset(index_data.live_component,0,index_data.capacity*sizeof(int));
-        label_component(g,start,index_data.live_component,fog);
-        live=index_data.live_component;
+        n=collect_corners(a,z,live ? NULL : fog,live ? NULL : updated);
+        if (n > 0) break;
+        if (!n && !allow_closest) return "";
+        live = live_region(g,start,fog,updated);
     }
     for (int i=0; i<n; ++i) {
         int k = index_data.corners[reverse ? i : n-i-1];
@@ -366,19 +396,10 @@ static const char *search_index(unsigned mode, unsigned sx, unsigned sy, unsigne
 
 
 
-static const char *indexed(unsigned mode, unsigned sx, unsigned sy, unsigned gx, unsigned gy, const char *bindings, int live_fog) {
-    const char *result = search_index(mode,sx,sy,gx,gy,bindings,live_fog);
-    if (result) return result;
-    // A new obstruction intersects the route or changes a frontier. Recompute
-    // once from the already decoded grid, without another GameMaker round trip.
-    if (!rebuild_walk()) return "";
-    return search_index(mode,sx,sy,gx,gy,bindings,live_fog);
-}
-
 __declspec(dllexport) const char *qol_route_indexed(const char *query) {
     unsigned mode = (unsigned)number(&query), sx = (unsigned)number(&query), sy = (unsigned)number(&query);
     unsigned gx = (unsigned)number(&query), gy = (unsigned)number(&query);
-    return indexed(mode,sx,sy,gx,gy,query,0);
+    return search_index(mode,sx,sy,gx,gy,query,0);
 }
 
 __declspec(dllexport) const char *qol_route_query(double packed, const char *bindings) {
@@ -387,5 +408,5 @@ __declspec(dllexport) const char *qol_route_query(double packed, const char *bin
     unsigned mode = (unsigned)(code >> 40);
     unsigned start = (unsigned)((code >> 20) & 1048575), goal = (unsigned)(code & 1048575);
     unsigned w = (unsigned)index_data.width;
-    return indexed(mode,start%w,start/w,goal%w,goal/w,bindings,1);
+    return search_index(mode,start%w,start/w,goal%w,goal/w,bindings,1);
 }

@@ -2,7 +2,8 @@
    from the player. A live flood is only needed if fog cuts the indexed path. */
 typedef struct {
     FlightPoint target, from, point;
-    int key, distance, start_distance;
+    int key, distance, start, fog_cut;
+    double cost;
 } Frontier;
 
 static int clamp_pixel(int p, int lo, int hi) {
@@ -27,6 +28,16 @@ static int frontier_link(const Graph *g, const FlightMap *m, const int *componen
         if (flight_clear(m,adjacent,p)) return next;
     }
     return -1;
+}
+
+static double frontier_cost(const Graph *graph, const FlightMap *map, const int *component, Frontier *best,
+                            int ax, int ay, int link, FlightPoint point) {
+    if (flight_clear(map,best->from,point)) return flight_distance(best->from,point);
+    const int *live = component == graph->component ? NULL : component;
+    if (find_path(graph,best->start,link,coord_x(link),coord_y(link),live) < 0) return INFINITY;
+    if (!live && !collect_corners(best->start,link,map->fog,NULL)) best->fog_cut = 1;
+    FlightPoint anchor = {coord_x(link)*16+ax,coord_y(link)*16+ay};
+    return index_data.records[link].cost * (16.0/AXIS) + flight_distance(anchor,point);
 }
 
 static void frontier_cell(const Graph *g, const FlightMap *m, const int *component, int label,
@@ -64,16 +75,20 @@ static void frontier_cell(const Graph *g, const FlightMap *m, const int *compone
         }
         lower=limit;
     }
-    if (link<0) return;
-    int start_distance=square_distance(candidate,best->from);
-    if (lower<best->distance || (lower==best->distance && start_distance<best->start_distance)) {
-        best->point=candidate; best->key=link; best->distance=lower; best->start_distance=start_distance;
+    if (link<0 || lower>best->distance) return;
+    double cost = -1;
+    if (lower==best->distance && best->key>=0) {
+        if (best->cost<0) best->cost=frontier_cost(g,m,component,best,ax,ay,best->key,best->point);
+        if (flight_distance(best->from,candidate)>=best->cost) return;
+        cost=frontier_cost(g,m,component,best,ax,ay,link,candidate);
+        if (cost>=best->cost) return;
     }
+    best->point=candidate; best->key=link; best->distance=lower; best->cost=cost;
 }
 
 static Frontier frontier_find(const Graph *g, const FlightMap *m, const int *component, int start,
                               int ax, int ay, FlightPoint from, FlightPoint target) {
-    Frontier best={target,from,{0,0},-1,INT32_MAX,INT32_MAX};
+    Frontier best={target,from,{0,0},-1,INT32_MAX,start,0,-1};
     int label=component[start], x=target.x/16, y=target.y/16;
     if (!label) return best;
     frontier_cell(g,m,component,label,ax,ay,x,y,&best);

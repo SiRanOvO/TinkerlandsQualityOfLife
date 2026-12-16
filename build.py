@@ -4,30 +4,28 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from siranlib import LANGUAGES, check_version, script_record, verify_package
+
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.6.2'
-LANGUAGES = ('english', 'spanish', 'french', 'german', 'portuguese', 'japanese',
-             'korean', 'chinese_traditional', 'chinese_simplified', 'russian')
+VERSION = '1.7.0'
 
 
 def write_package(path, key, script_id, source, comment, item=None):
     with ZipFile(path, 'w', ZIP_DEFLATED) as package:
         for language in LANGUAGES:
             package.writestr(language, '{}')
-        package.writestr(f'scripts/{key}.json', json.dumps({
-            'key': key, 'id': script_id, 'event': 'E_CS_EVENT.None',
-            'code': source.replace(',', '#$#').replace('"', '%$%'),
-        }))
+        record = script_record(key, script_id, source)
+        # Preserve the original serialized key order.
+        record = {'key': key, **record}
+        package.writestr(f'scripts/{key}.json', json.dumps(record))
         package.comment = comment.encode('ascii')
         if item is not None:
             package.writestr(f'items/{item["key"]}.json', json.dumps(item))
     with ZipFile(path) as package:
         assert package.testzip() is None
-        assert all(isinstance(json.loads(package.read(name)), dict) for name in LANGUAGES)
-        assert json.loads(package.read(f'scripts/{key}.json'))['code'].replace('#$#', ',').replace('%$%', '"') == source
+        verify_package(package, {f'scripts/{key}.json': source})
         if item is not None:
             assert json.loads(package.read(f'items/{item["key"]}.json')) == item
     return path
@@ -40,17 +38,16 @@ def main():
     parser.add_argument('--native-library', type=Path, help='Embed the compiled Windows x64 GPS route planner')
     parser.add_argument('--discovery-library', type=Path, help='Embed the compiled Windows x64 discovery and fuel bridge')
     args = parser.parse_args()
-    if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
-        raise ValueError('VERSION must be x.x.x')
+    check_version(VERSION)
     output = ROOT / 'verification' if args.candidate else ROOT
     output.mkdir(exist_ok=True)
-    modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity',
+    modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity', 'penguin_interest',
                'map_auto_explore', 'movable_waypoints', 'night_vision', 'auto_pickup', 'quest_refresh', 'phoenix_phasing',
                'banner_save', 'main_island_banners', 'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk',
                'chest_fuel', 'discovery_native', 'discovery_locations', 'discovery_upgrades', 'discovery_codex')
     source = ROOT / 'src'
     item = json.loads((source / 'waypoint_item.json').read_text(encoding='utf-8'))
-    names = ('settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
+    names = ('siranlib.gml', 'settings.gml', 'menu.gml', 'menu_draw.gml', *(f'modules/{module}.gml' for module in modules))
     script = '\n'.join((source / name).read_text(encoding='utf-8') for name in names)
     if args.native_library:
         library = args.native_library.read_bytes()

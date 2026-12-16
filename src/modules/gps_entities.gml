@@ -133,16 +133,26 @@ function QOL_GPS_VisualCenter(_entity) {
         var _t = clamp(_entity.jumpPosition, 0, 1);
         _jump = 4 * _entity.jumpHeight * _t * (1 - _t);
     }
-    return {x: _entity.drawX + _offsetX + _entity.shakeX,
-        y: _entity.drawY + _offsetY - _entity.height - _jump + _entity.shakeY};
+    return {x: _entity.drawX + _offsetX,
+        y: _entity.drawY + _offsetY - _entity.height - _jump};
 }
 
-// Combat cues are independent of map exploration and mark only active native bosses.
+function QOL_GPS_FrameBounds(_sprite, _frame) {
+    var _uv = sprite_get_uvs(_sprite, _frame);
+    var _width = sprite_get_width(_sprite), _height = sprite_get_height(_sprite);
+    var _halfW = round(_uv[6] * _width) / 2, _halfH = round(_uv[7] * _height) / 2;
+    return {dx: _uv[4] + _halfW - _width / 2, dy: _uv[5] + _halfH - _height / 2,
+        halfW: _halfW, halfH: _halfH};
+}
+
 function QOL_GPS_BossCursors() {
+    var _previous = QOL_GPS_State().bossCursors;
     var _result = [], _p = MY_PLAYER, _z = GUI_SCALE;
     var _object = asset_get_index("objMob"), _db = variable_global_get("__DB_MOB");
     var _fields = variable_global_get("__STR_E_MOB_DATA");
     var _center = QOL_GPS_VisualCenter(_p);
+    var _camera = view_get_camera(0);
+    var _right = CAMERA_X + camera_get_view_width(_camera), _bottom = CAMERA_Y + camera_get_view_height(_camera);
     var _px = (_center.x - CAMERA_X) * _z, _py = (_center.y - CAMERA_Y) * _z;
     for (var _i = 0; _i < instance_number(_object); _i++) {
         var _mob = instance_find(_object, _i);
@@ -150,18 +160,49 @@ function QOL_GPS_BossCursors() {
         var _row = _db[_mob.mobID];
         if (!_row[_fields.boss]) continue;
         var _target = QOL_GPS_VisualCenter(_mob);
+        var _bounds = QOL_GPS_FrameBounds(_mob.spriteIndex, floor(_mob.imageIndex));
+        var _visualX = _target.x + _bounds.dx * _mob.xScale + _mob.shakeX;
+        var _visualY = _target.y + _bounds.dy * _mob.yScale + _mob.shakeY;
+        var _halfW = _bounds.halfW * abs(_mob.xScale), _halfH = _bounds.halfH * abs(_mob.yScale);
+        if (_visualX + _halfW > CAMERA_X && _visualX - _halfW < _right &&
+            _visualY + _halfH > CAMERA_Y && _visualY - _halfH < _bottom) continue;
         var _distance = point_distance(_center.x, _center.y, _target.x, _target.y);
         if (_distance < 44) continue;
         var _angle = point_direction(_center.x, _center.y, _target.x, _target.y);
-        var _near = clamp(1 - (_distance - 80) / 1000, 0, 1);
+        var _near = 1 / (1 + power(_distance / 470, 5));
+        var _anchorX = _px, _anchorY = _py;
+        for (var _j = 0; _j < array_length(_previous); _j++) {
+            var _last = _previous[_j];
+            if (_last.inst != _mob) continue;
+            var _turn = angle_difference(_angle, _last.angle);
+            var _blend = 1 - exp(-delta_time / 65000);
+            if (abs(_turn) < 60) {
+                _angle = _last.angle + _turn * lerp(_blend, 1, min(1, abs(_turn) / 30));
+                _near = lerp(_last.near, _near, _blend);
+            }
+            var _shift = point_distance(_px, _py, _last.anchorX, _last.anchorY) / _z;
+            if (_shift < 12) {
+                var _follow = lerp(_blend * clamp((_shift - 1) / 4, 0, 1), 1, clamp((_shift - 5) / 7, 0, 1));
+                _anchorX = lerp(_last.anchorX, _px, _follow);
+                _anchorY = lerp(_last.anchorY, _py, _follow);
+            }
+            break;
+        }
         var _icon = _row[_fields.icon];
         if (is_undefined(_icon) || _icon < 0) _icon = _row[_fields.sprite_idle];
-        var _radius = min(63, _distance * 0.75);
-        var _headRadius = _radius - 18;
-        array_push(_result, {inst: _mob, angle: _angle,
-            x: _px + lengthdir_x(_radius * _z, _angle), y: _py + lengthdir_y(_radius * _z, _angle),
-            headX: _px + lengthdir_x(_headRadius * _z, _angle), headY: _py + lengthdir_y(_headRadius * _z, _angle),
-            sprite: _icon, size: lerp(12, 20, _near) * _z, alpha: lerp(0.5, 0.98, _near)});
+        var _unit = lerp(0.62, 1.5, _near) * _z;
+        var _radius = 135 * _z;
+        var _vertical = lengthdir_y(1, _angle);
+        if (abs(_vertical) > 0.001) {
+            var _space = _vertical < 0 ? _anchorY : display_get_gui_height() - _anchorY;
+            _radius = clamp((_space - 26 * _unit - 4 * _z) / abs(_vertical), 0, _radius);
+        }
+        var _headX = _anchorX + lengthdir_x(_radius, _angle);
+        var _headY = _anchorY + lengthdir_y(_radius, _angle);
+        array_push(_result, {inst: _mob, angle: _angle, near: _near, unit: _unit,
+            anchorX: _anchorX, anchorY: _anchorY, headX: _headX, headY: _headY,
+            x: _headX + lengthdir_x(18.5 * _unit, _angle), y: _headY + lengthdir_y(18.5 * _unit, _angle),
+            sprite: _icon, size: 17 * _unit, alpha: lerp(0.65, 0.98, _near)});
     }
     return _result;
 }

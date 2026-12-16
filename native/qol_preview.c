@@ -15,6 +15,12 @@ static int list_hidden;
 static int preview_hook;
 static int codex_names_on, codex_names_hook;
 static int keep_localized_npc_title;
+typedef unsigned char (*TitleKnown)(const QolValue *);
+static TitleKnown recipe_title_known;
+
+static unsigned char show_recipe_title(const QolValue *unlocked) {
+    return codex_names_on || recipe_title_known(unlocked);
+}
 
 static void draw_faded(void *self, int sprite, float frame, float x, float y, float sx, float sy,
                        float rotation, uint32_t blend, float alpha) {
@@ -118,11 +124,14 @@ __declspec(dllexport) double qol_codex_names_enabled(double enabled) {
             {0x00fde8ba, mask_string, codex_name}, // Cooking result
             {0x00fe9eca, mask_string, codex_name}, // Cube recipe
             {0x01033382, mask_string, codex_name}, // Permanent upgrade
+            {0x09938d00, mask_string, codex_name},
+            {0x09989096, 0x002b80c0, show_recipe_title},
         };
         if (!game) codex_names_hook = -1;
         else {
             symbolize = (QolScript)(game + mask_string);
             npc_unlocked = (QolScript)(game + npc_is_unlocked);
+            recipe_title_known = (TitleKnown)(game + 0x002b80c0);
             copy_value = (AssignValue)(game + assign_value);
             codex_names_hook = qol_game_calls_install(game, calls, sizeof calls / sizeof calls[0]) ? 1 : -1;
         }

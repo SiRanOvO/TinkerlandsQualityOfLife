@@ -11,7 +11,7 @@ function QOL_GPS_State() {
             asset_get_index("sprItemMineralRawCopper"), asset_get_index("sprGUIIngameIconBoss"),
             asset_get_index("sprGUIIngameIconTeleport"), asset_get_index("sprGUIIngameIconCheck"), asset_get_index("sprTombStone")],
         deathPins: {}, nextDeathId: -2,
-        entities: [], targets: [], selected: undefined, status: "", scanAt: 0,
+        entities: [], targets: [], bossCursors: [], selected: undefined, status: "", scanAt: 0,
         walk: undefined, walkPool: undefined, walkStatus: "", walkRightHeld: false,
         visible: false, full: false, held: false, previousDown: false, shielded: false,
         savedInput: [], drag: undefined, renamePending: false, markerHover: false, blankPress: undefined, hover: -1, input: undefined,
@@ -206,5 +206,7 @@ OnModUpdate(function() {
 OnModDrawGUIEnd(function() {
     var _s = QOL_GPS_State();
     QOL_NV_RestoreInput(_s);
-    if (_s.visible) QOL_GPS_Draw(_s);
+    var _draw = _s.visible && !MINIMAP.teleportMode && !instance_exists(asset_get_index("objGUITextInput"));
+    if ((!_draw || _s.full) && array_length(_s.bossCursors)) _s.bossCursors = [];
+    if (_draw) QOL_GPS_Draw(_s);
 });

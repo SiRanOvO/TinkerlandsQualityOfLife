@@ -2,13 +2,6 @@ function QOL_Setting(_id, _name, _description, _default) {
     return {id: _id, name: _name, description: _description, enabled: _default};
 }
 
-function QOL_Language() {
-    var _languages = variable_global_get("__ALL_LANGS__");
-    var _index = variable_global_get("__LANG_ENUM");
-    var _language = _languages[_index];
-    return (_language == "chinese_simplified" || _language == "chinese_traditional") ? 1 : 0;
-}
-
 function QOL_EnsureChineseGlyphs(_s) {
     var _fonts = variable_global_get("__FONTS"), _locale = variable_global_get("__LANG_ENUM");
     if (_s.chineseFont == _fonts.normal && _s.fontLocale == _locale && _s.fontRevision == _s.revision) return;
@@ -40,11 +33,12 @@ function QOL_Model() {
         QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。"], true),
         QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。"], true),
         QOL_Setting("quest_refresh", ["NPC Quest Refresh", _questText.label], ["Replace the current repeatable quest with a different eligible one.", _questText.help], false),
-        QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Ride through obstacles on the Day or Night Phoenix. Walls still block movement.", "骑乘白昼凤凰或暗夜凤凰时可穿过障碍物，墙体仍会阻挡。"], false),
+        QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Day and Night Phoenixes ignore terrain slowdowns and pass through obstacles except walls.", "白昼凤凰和暗夜凤凰可穿过非墙障碍，免受水域等地形减速影响。"], false),
         QOL_Setting("gps", ["GPS", "GPS"], ["Track entities, place map pins and navigate to one selected target.", "显示实体雷达、管理地图标记，并指引前往一个选中目标。"], false),
         QOL_Setting("auto_pickup", ["Auto Pickup Range Adjustment", "自动拾取范围修改"], ["Use the backpack button beside the minimap to change auto pickup in singleplayer.", "单人游戏中点击小地图旁的背包按钮切换自动拾取范围。"], false),
         QOL_Setting("main_island_banners", ["Banner Range Adjustment", "旗帜生效范围修改"], ["A monster banner blocks matching natural spawns across this save's islands, without affecting statues.", "任意岛放下一面怪物旗帜，就阻止对应怪物在本存档各岛自然生成，不影响雕像。"], true),
-        QOL_Setting("chest_monster_fuel", ["Fuel Machine Chest Supply", "自动燃料取用"], ["Use Monster Fuel from chests within three tiles of a wired Fuel Machine.", "燃料机可自动取用三格内箱子的怪物燃料。"], true)
+        QOL_Setting("chest_monster_fuel", ["Fuel Machine Chest Supply", "自动燃料取用"], ["Use Monster Fuel from chests within three tiles of a wired Fuel Machine.", "燃料机可自动取用三格内箱子的怪物燃料。"], true),
+        QOL_Setting("penguin_interest", ["Restore Penguin Interest", "恢复企鹅利率"], ["Earn interest on your full vault balance without the 10 gold payout cap.", "按金库实际存款计息，取消每次最多领取 10 金币的限制。"], true)
     ];
     var _byId = {};
     ini_open("sirans_qol.ini");

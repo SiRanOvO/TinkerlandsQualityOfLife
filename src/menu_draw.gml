@@ -41,10 +41,6 @@ function QOL_Layout(_s) {
         optionViewport: _viewport, switchLeft: _x + _w - 62 * _z};
 }
 
-function QOL_Hit(_control, _x, _y) {
-    return _x >= _control.x && _x < _control.x + _control.w && _y >= _control.y && _y < _control.y + _control.h;
-}
-
 function QOL_IntegerSliderTrack(_layout, _row) {
     var _z = _layout.z;
     return {x: _row.x + _row.w - 174 * _z, y: _row.y + _row.h / 2, w: 102 * _z};

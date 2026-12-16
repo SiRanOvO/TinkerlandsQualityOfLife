@@ -24,6 +24,7 @@ function QOL_GPS_WalkTerrain() {
     var _wall = method(undefined, asset_get_index("world_interactable_is_wall"));
     var _door = asset_get_index("objInteractableDoor");
     var _count = array_length(_db), _types = array_create(65536, 0), _encoded = buffer_create(_count, buffer_fixed, 1);
+    var _sizes = array_create(_count, [1,1]);
     for (var _id = 1; _id < _count; _id++) {
         var _row = _db[_id];
         if (!is_array(_row)) continue;
@@ -35,9 +36,10 @@ function QOL_GPS_WalkTerrain() {
                 && (is_undefined(_script) || _script == "undefined") ? 2 : 1;
         } else if (_wall(_id)) _type = 1;
         _types[_id] = _type;
+        _sizes[_id] = [_row[_f.width], _row[_f.height]];
         buffer_poke(_encoded, _id, buffer_u8, _type);
     }
-    var _result = {types: _types, encoded: buffer_base64_encode(_encoded, 0, _count),
+    var _result = {types: _types, sizes: _sizes, encoded: buffer_base64_encode(_encoded, 0, _count),
         typeData: _encoded, typeCount: _count,
         instanceAt: method(undefined, asset_get_index("world_get_interactable_instance_ij"))};
     variable_global_set("__QOL_GPS_TERRAIN", _result);
@@ -215,7 +217,7 @@ function QOL_GPS_WalkUpdate(_s) {
     if (_w.phased != QOL_PhaseRiding(_p)) {
         _w.blockedEdges = [];
         QOL_GPS_WalkPlan(_s, _w);
-        return;
+        if (is_undefined(_s.walk) || !is_undefined(_w.search)) return;
     }
     var _index = _w.index;
     while (_w.index < array_length(_w.path)) {

@@ -75,7 +75,7 @@ def check_case(prepare, find, live, rng):
     assert find(f'0 0 0 0 0 {bindings}'.encode()) == b'dirty'
 
 
-def check_edits(prepare, find, live):
+def check_edits(prepare, find, live, changes=None, patch=None):
     """Successive versions of one map, with both walking and phasing queries."""
     w, h = 19, 13
     cells = {(x, y) for x in range(w) for y in range(h)}
@@ -85,15 +85,30 @@ def check_edits(prepare, find, live):
     types = (ctypes.c_uint8 * 3)(0, 1, 2)
     pointers = f'{ctypes.addressof(ids)} {ctypes.addressof(tiles)}'
     options = f'0 3 {pointers} {ctypes.addressof(types)}'.encode()
+    initialized = False
 
     def update(blocked, walls, doors):
+        nonlocal initialized
+        old = list(ids)
+        prior_tiles = list(tiles)
         data = bytearray(struct.pack('<III', 603, w, h))
         for x in range(w):
             for y in range(h):
                 p = x, y
                 ids[y*w+x] = 1 if p in walls else 2 if p in doors else 0
+                tiles[y*w+x] = int(p in blocked)
                 data.extend(struct.pack('<Id', 0, -float(p in blocked or p in walls or p in doors)))
-        assert prepare(data.hex().encode(), options) == b'ok'
+        if initialized and changes:
+            changed = json.loads(changes(pointers.encode()))
+            assert changed == [[cell, old[cell], ids[cell]] for cell in range(w*h)
+                               if old[cell] != ids[cell] or prior_tiles[cell] != tiles[cell]]
+            edits = [cell*8 + (4 if new==1 else 2 if new==2 else int(not tiles[cell])) for cell, _, new in changed]
+            if edits:
+                assert patch(pointers.encode(), ' '.join(map(str,edits)).encode()) == b'ok'
+            assert changes(pointers.encode()) == b'[]'
+        else:
+            assert prepare(data.hex().encode(), options) == b'ok'
+            initialized = True
 
     def verify(start, goal, mode, allowed, doors):
         request = f'{mode} {start[0]} {start[1]} {goal[0]} {goal[1]} {pointers}'
@@ -238,6 +253,16 @@ def check_frontier(prepare, live):
     line = data['line'] if isinstance(data, dict) else data
     assert line[-1] == [88,168] and (not isinstance(data, dict) or 'edge' not in data), data
 
+    for cell in range(len(cells)):
+        fog[cell*4+3] = 0
+    solids = {(10,10), (9,9)} | {(8,row) for row in range(11)}
+    grid = struct.pack('<III',603,w,h) + b''.join(
+        struct.pack('<Id',0,float((col,row) in solids)) for col in range(w) for row in range(h))
+    ids[:] = [int(point in solids) for point in cells]
+    assert prepare(grid.hex().encode(), f'0 2 {pointers} {ctypes.addressof(types)}'.encode()) == b'ok'
+    data = approach((152,88),(160,175))
+    assert data['edge'] and data['line'][-1] == [160,182], data
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
@@ -251,6 +276,10 @@ if __name__ == '__main__':
     for _ in range(800):
         check_case(prepare, find, live, rng)
     check_edits(prepare, find, live)
+    changes, patch = dll.qol_route_changes, dll.qol_route_patch
+    changes.argtypes, patch.argtypes = [ctypes.c_char_p], [ctypes.c_char_p]*2
+    changes.restype = patch.restype = ctypes.c_char_p
+    check_edits(prepare, find, live, changes, patch)
     check_flight(prepare, live)
     check_any_angle(prepare, live)
     check_frontier(prepare, live)

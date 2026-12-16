@@ -102,64 +102,55 @@ function QOL_GPS_Navigation(_s) {
     QOL_GPS_Icon(_s, _t.sprite, _x, _y + 16 * _z, 12 * _z, c_yellow);
 }
 
-function QOL_GPS_BossArrow(_x, _y, _angle, _z, _alpha) {
-    var _tipX = _x + lengthdir_x(8 * _z, _angle), _tipY = _y + lengthdir_y(8 * _z, _angle);
-    var _leftX = _x + lengthdir_x(8 * _z, _angle + 137), _leftY = _y + lengthdir_y(8 * _z, _angle + 137);
-    var _rightX = _x + lengthdir_x(8 * _z, _angle - 137), _rightY = _y + lengthdir_y(8 * _z, _angle - 137);
-    var _notchX = _x + lengthdir_x(-2 * _z, _angle), _notchY = _y + lengthdir_y(-2 * _z, _angle);
-    var _points = [[_tipX, _tipY], [_leftX, _leftY], [_notchX, _notchY], [_rightX, _rightY]];
-    var _inner = [], _outer = [];
-    // Offset each corner along the two adjacent edge normals to create a one-pixel coverage transition.
-    for (var _i = 0; _i < 4; _i++) {
-        var _previous = _points[(_i + 3) mod 4], _point = _points[_i], _next = _points[(_i + 1) mod 4];
-        var _ax = _point[0] - _previous[0], _ay = _point[1] - _previous[1];
-        var _bx = _next[0] - _point[0], _by = _next[1] - _point[1];
-        var _aLength = sqrt(_ax * _ax + _ay * _ay), _bLength = sqrt(_bx * _bx + _by * _by);
-        var _anx = -_ay / _aLength, _any = _ax / _aLength;
-        var _bnx = -_by / _bLength, _bny = _bx / _bLength;
-        var _factor = 0.5 / (1 + _anx * _bnx + _any * _bny);
-        var _dx = (_anx + _bnx) * _factor, _dy = (_any + _bny) * _factor;
-        array_push(_inner, [_point[0] - _dx, _point[1] - _dy]);
-        array_push(_outer, [_point[0] + _dx, _point[1] + _dy]);
+function QOL_GPS_BossArrow(_c, _z) {
+    var _dx = lengthdir_x(_z, _c.angle), _dy = lengthdir_y(_z, _c.angle);
+    var _ax = _c.x, _ay = _c.y;
+    draw_set_alpha(max(0.9, _c.alpha));
+    for (var _layer = 0; _layer < 2; _layer++) {
+        var _tip = _layer == 0 ? 7 : 4.5, _wing = _layer == 0 ? 8 : 5;
+        var _back = _layer == 0 ? -5 : -2, _notch = _layer == 0 ? -2 : -0.5;
+        var _tx = _ax + _dx * _tip, _ty = _ay + _dy * _tip;
+        var _bx = _ax + _dx * _back, _by = _ay + _dy * _back;
+        var _nx = _ax + _dx * _notch, _ny = _ay + _dy * _notch;
+        var _ink = make_color_rgb(36, 19, 30);
+        draw_set_color(_layer == 0 ? _ink : make_color_rgb(255, 104, 65));
+        draw_triangle(_tx, _ty, _bx + _dy * _wing, _by - _dx * _wing, _nx, _ny, false);
+        draw_set_color(_layer == 0 ? _ink : make_color_rgb(214, 32, 33));
+        draw_triangle(_tx, _ty, _nx, _ny, _bx - _dy * _wing, _by + _dx * _wing, false);
     }
-    var _red = make_color_rgb(214, 32, 33);
-    draw_primitive_begin(pr_trianglestrip);
-    var _order = [1, 0, 2, 3];
-    for (var _i = 0; _i < 4; _i++) {
-        var _p = _inner[_order[_i]];
-        draw_vertex_colour(_p[0], _p[1], _red, _alpha);
-    }
-    draw_primitive_end();
-    draw_primitive_begin(pr_trianglestrip);
-    for (var _i = 0; _i <= 4; _i++) {
-        var _p = _inner[_i mod 4], _q = _outer[_i mod 4];
-        draw_vertex_colour(_p[0], _p[1], _red, _alpha);
-        draw_vertex_colour(_q[0], _q[1], _red, 0);
-    }
-    draw_primitive_end();
 }
 
-function QOL_GPS_DrawBossCursors() {
-    var _cursors = QOL_GPS_BossCursors(), _z = GUI_SCALE;
+function QOL_GPS_DrawBossCursors(_s) {
+    var _cursors = QOL_GPS_BossCursors();
+    _s.bossCursors = _cursors;
     for (var _i = 0; _i < array_length(_cursors); _i++) {
-        var _c = _cursors[_i], _sprite = _c.sprite;
+        var _c = _cursors[_i], _sprite = _c.sprite, _z = _c.unit;
+        var _cx = round(_c.headX), _cy = round(_c.headY), _radius = _c.size / 2 + 4.5 * _z;
+        draw_set_alpha(_c.alpha);
+        draw_set_color(make_color_rgb(36, 19, 30));
+        draw_circle(_cx, _cy, _radius, false);
+        draw_set_color(make_color_rgb(168, 39, 46));
+        draw_circle(_cx, _cy, _radius - _z, false);
+        draw_set_color(make_color_rgb(255, 162, 84));
+        draw_circle(_cx, _cy - _z, _radius - 2 * _z, false);
+        draw_set_color(make_color_rgb(47, 31, 47));
+        draw_circle(_cx, _cy, _radius - 3 * _z, false);
+        var _bounds = QOL_GPS_FrameBounds(_sprite, 0);
         var _scale = _c.size / max(sprite_get_width(_sprite), sprite_get_height(_sprite));
-        var _hx = _c.headX + (sprite_get_xoffset(_sprite) - sprite_get_width(_sprite) / 2) * _scale;
-        var _hy = _c.headY + (sprite_get_yoffset(_sprite) - sprite_get_height(_sprite) / 2) * _scale;
-        draw_sprite_ext(_sprite, 0, _hx + _z, _hy + _z, _scale, _scale, 0, c_black, _c.alpha * 0.7);
-        draw_sprite_ext(_sprite, 0, _hx, _hy, _scale, _scale, 0, c_white, _c.alpha);
-        QOL_GPS_BossArrow(_c.x, _c.y, _c.angle, _z, max(0.85, _c.alpha));
+        var _hx = _cx + (sprite_get_xoffset(_sprite) - sprite_get_width(_sprite) / 2 - _bounds.dx) * _scale;
+        var _hy = _cy + (sprite_get_yoffset(_sprite) - sprite_get_height(_sprite) / 2 - _bounds.dy) * _scale;
+        draw_sprite_ext(_sprite, 0, _hx + 1, _hy + 1, _scale, _scale, 0, c_white, _c.alpha);
+        QOL_GPS_BossArrow(_c, _z);
     }
 }
 
 function QOL_GPS_Draw(_s) {
-    if (instance_exists(asset_get_index("objGUITextInput")) || MINIMAP.teleportMode) return;
     QOL_EnsureChineseGlyphs(QOL_Model());
     var _colour = draw_get_color(), _alpha = draw_get_alpha();
     QOL_GPS_WalkDraw(_s);
     QOL_GPS_DrawTargets(_s);
     if (_s.walkStatus == "") QOL_GPS_Navigation(_s);
-    if (!_s.full) QOL_GPS_DrawBossCursors();
+    if (!_s.full) QOL_GPS_DrawBossCursors(_s);
     QOL_GPS_Panel(_s);
     if (!is_undefined(_s.drag) && _s.drag.moved) QOL_GPS_Icon(_s, _s.selected.sprite, _s.input.x, _s.input.y, 14 * GUI_SCALE, c_yellow);
     draw_set_color(_colour); draw_set_alpha(_alpha);

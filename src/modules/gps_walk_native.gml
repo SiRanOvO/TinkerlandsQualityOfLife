@@ -21,9 +21,11 @@ function QOL_GPS_NativeFunction() {
                     _function = external_define(_file, "qol_route_world", dll_cdecl, ty_string, 4, ty_string, ty_string, ty_string, ty_string);
                     var _prepare = external_define(_file, "qol_route_prepare", dll_cdecl, ty_string, 2, ty_string, ty_string);
                     var _find = external_define(_file, "qol_route_query", dll_cdecl, ty_string, 2, ty_real, ty_string);
+                    var _changes = external_define(_file, "qol_route_changes", dll_cdecl, ty_string, 1, ty_string);
+                    var _patch = external_define(_file, "qol_route_patch", dll_cdecl, ty_string, 2, ty_string, ty_string);
                     var _countInteractables = external_define(_file, "qol_count_interactables", dll_cdecl, ty_real, 3, ty_string, ty_real, ty_real);
                     var _bannerSaveBinary = external_define(_file, "qol_banner_save_binary", dll_cdecl, ty_real, 2, ty_string, ty_real);
-                    variable_global_set("__QOLNativeIndex", {prepare: _prepare, find: _find, world: undefined,
+                    variable_global_set("__QOLNativeIndex", {prepare: _prepare, find: _find, changes: _changes, patch: _patch, world: undefined,
                         region: -1, grid: -1, ready: false, cast: buffer_create(8, buffer_fixed, 1), countInteractables: _countInteractables,
                         bannerSaveBinary: _bannerSaveBinary});
                     show_debug_message("QoL GPS: Windows native planner loaded");
@@ -114,6 +116,27 @@ function QOL_GPS_LiveDirectRoute(_w, _sx, _sy) {
     return {line: [[_x, _y], [_tx, _ty]]};
 }
 
+function QOL_GPS_NativeRefresh(_index, _w) {
+    var _raw = external_call(_index.changes, _index.bindings);
+    if (_raw == "") return false;
+    var _changes = json_parse(_raw), _edits = "", _width = _w.width, _sizes = _w.terrain.sizes;
+    for (var _n = 0; _n < array_length(_changes); _n++) {
+        var _change = _changes[_n];
+        var _old = _change[1] < array_length(_sizes) ? _sizes[_change[1]] : [1,1];
+        var _new = _change[2] < array_length(_sizes) ? _sizes[_change[2]] : [1,1];
+        var _left = _change[0] mod _width, _top = _change[0] div _width;
+        var _right = min(_width, _left + max(1, _old[0], _new[0]));
+        var _bottom = min(_w.height, _top + max(1, _old[1], _new[1]));
+        for (var _j = _top; _j < _bottom; _j++) for (var _i = _left; _i < _right; _i++) {
+            var _cell = _j * _width + _i;
+            var _type = _w.terrain.types[buffer_peek(_w.ids, _cell * 2, buffer_u16)];
+            var _state = _type == 2 ? 2 : (ds_grid_get(_w.solid, _i, _j) == 0 ? 1 : 0);
+            _edits += " " + string(_cell * 8 + (_type == 1 ? 4 : 0) + _state);
+        }
+    }
+    return external_call(_index.patch, _index.bindings, _edits) == "ok";
+}
+
 function QOL_GPS_NativeIndexed(_w, _sx, _sy) {
     var _index = variable_global_get("__QOLNativeIndex");
     if (array_length(_w.blockedEdges) > 0 || is_undefined(_index)) return undefined;
@@ -121,7 +144,7 @@ function QOL_GPS_NativeIndexed(_w, _sx, _sy) {
         || _w.anchorY + _w.top < 0 || _w.anchorY + _w.bottom >= 16)) return undefined;
     if (_index.world != _w.world || _index.region != _w.region || _index.grid != _w.solid) QOL_GPS_NativeWarm();
     if (!_index.ready) return undefined;
-    var _tiles = _w.phased ? _index.tiles : variable_global_get("WORLD_BUFFER_TILE_ID")[_w.region];
+    var _tiles = variable_global_get("WORLD_BUFFER_TILE_ID")[_w.region];
     var _raw = "dirty";
     var _query = ((_w.phased ? 1048576 : 0) + _sy * _w.width + _sx) * 1048576 + _w.goalJ * _w.width + _w.goalI;
     if (_index.ids == _w.ids && _index.tiles == _tiles && _index.fog == _w.fog) {
@@ -130,9 +153,9 @@ function QOL_GPS_NativeIndexed(_w, _sx, _sy) {
             var _direct = QOL_GPS_LiveDirectRoute(_w, _sx, _sy);
             if (!is_undefined(_direct)) return _direct;
         }
+        if (_raw == "dirty" && QOL_GPS_NativeRefresh(_index, _w)) _raw = QOL_GPS_NativeQuery(_index, _w, _query);
     }
     if (_raw == "dirty") {
-        if (_w.phased) _tiles = variable_global_get("WORLD_BUFFER_TILE_ID")[_w.region];
         QOL_GPS_NativeBuildIndex(_index, _w.region, WORLD.regions[_w.region], _w.solid, _w.ids, _tiles, _w.terrain);
         if (!_index.ready) return undefined;
         _raw = QOL_GPS_NativeQuery(_index, _w, _query);

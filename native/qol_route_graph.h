@@ -2,7 +2,7 @@
 #define QOL_ROUTE_GRAPH_H
 
 /* With no corner cutting, cardinal edges alone give the same components. */
-static void label_component(const Graph *g, int start, int *component, const unsigned char *fog) {
+static void label_component(const Graph *g, int start, int *component, const unsigned char *fog, const unsigned char *updated) {
     int *queue = index_data.corners, used = 1;
     int steps[4] = {1, -1, index_data.stride, -index_data.stride};
     queue[0] = start;
@@ -14,11 +14,17 @@ static void label_component(const Graph *g, int start, int *component, const uns
             int d = __builtin_ctz(directions);
             directions &= directions-1;
             int next = k + steps[d];
-            if (component[next] || (fog && !cell_visible(fog,next))) continue;
+            if (component[next] || (updated && !updated[next]) || (fog && !cell_visible(fog,next))) continue;
             component[next] = start;
             queue[used++] = next;
         }
     }
+}
+
+static const int *live_region(const Graph *graph, int start, const unsigned char *fog, const unsigned char *updated) {
+    memset(index_data.live_component,0,index_data.capacity*sizeof(int));
+    label_component(graph,start,index_data.live_component,fog,updated);
+    return index_data.live_component;
 }
 
 static unsigned successors(const Graph *g, int k, int d) {
@@ -33,19 +39,14 @@ static unsigned successors(const Graph *g, int k, int d) {
     return g->legal[k] & mask;
 }
 
-static int prepare_graph(Graph *g, int mode, const unsigned char *walls, int top) {
+static int prepare_graph(Graph *g, int mode) {
     int w = index_data.width, h = index_data.height, stride = index_data.stride, n = index_data.capacity;
     g->legal = calloc(n, 1);
     g->junction = calloc(n, 1);
     g->jump = calloc((size_t)n * 8, sizeof(int16_t));
     g->component = calloc(n, sizeof(int));
     if (!g->legal || !g->junction || !g->jump || !g->component) return 0;
-    if (mode) {
-        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-            int k = key_at(x,y);
-            g->open[k] = !walls[k] && (!top || !walls[k-stride]);
-        }
-    } else {
+    if (!mode) {
         // Only doors create explicit, unpruned jump points in their 3x3 neighborhood.
         for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
             int k = key_at(x,y);
@@ -72,7 +73,7 @@ static int prepare_graph(Graph *g, int mode, const unsigned char *walls, int top
     }
     for (int y=0; y<h; ++y) for (int x=0; x<w; ++x) {
         int k = key_at(x,y);
-        if (g->open[k] && !g->component[k]) label_component(g,k,g->component,NULL);
+        if (g->open[k] && !g->component[k]) label_component(g,k,g->component,NULL,NULL);
     }
     for (int d = 0; d < 8; ++d) {
         int dx = vx[d] > 0 ? -1 : 1, step = delta(d);
