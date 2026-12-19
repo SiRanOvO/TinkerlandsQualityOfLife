@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from siranlib import LANGUAGES, check_version, script_record, verify_package
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.7.0'
+VERSION = '1.7.1'
 
 
 def write_package(path, key, script_id, source, comment, item=None):

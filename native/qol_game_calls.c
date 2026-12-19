@@ -3,21 +3,23 @@
 #include <string.h>
 #include <windows.h>
 
-// The YYC call sites are specific to Steam public build 27119567.
+// The YYC call sites are specific to Steam public build 27515571.
+enum { game_image_size = 0x099e1000 };
+
 unsigned char *qol_current_game(void) {
     unsigned char *image = (unsigned char *)GetModuleHandleW(NULL);
     const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)image;
     if (dos->e_magic != IMAGE_DOS_SIGNATURE) return NULL;
     const IMAGE_NT_HEADERS64 *nt = (const IMAGE_NT_HEADERS64 *)(image + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-        nt->OptionalHeader.SizeOfImage != 0x0c70b000 || nt->FileHeader.TimeDateStamp != 0x6b11730f) return NULL;
+        nt->OptionalHeader.SizeOfImage != game_image_size || nt->FileHeader.TimeDateStamp != 0x6b2598f2) return NULL;
     return image;
 }
 
 static unsigned char *nearby_page(unsigned char *image, unsigned size) {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    uintptr_t address = (uintptr_t)image + 0x0c70b000;
+    uintptr_t address = (uintptr_t)image + game_image_size;
     const uintptr_t end = (uintptr_t)image + INT32_MAX;
     const uintptr_t mask = (uintptr_t)si.dwAllocationGranularity - 1;
     while (address < end) {

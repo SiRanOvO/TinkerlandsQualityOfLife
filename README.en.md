@@ -6,11 +6,11 @@
 
 ## Install or upgrade
 
-1. Open the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest) and download `SiRans_QoL_1.7.0.zip` under **Assets**, not GitHub’s automatically generated **Source code** archive.
-2. Exit the game and put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
+1. Close the game. Download `SiRans_QoL_1.7.1.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest).
+2. Put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
 3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, Phoenix Mount Phasing, and Auto Pickup Range Adjustment are off by default.
 
-If you used any of the legacy standalone mods, remove their old ZIPs as well. If the title screen reports a conflict, QoL pauses its features until you remove the conflicting pack and restart. The game’s singleplayer menu remains available. Waypoints keep their original item ID, and first-time setup can import your old Night Vision and cable-visibility preferences.
+If you used any of the legacy standalone mods, remove their old ZIPs as well. If the title screen reports a conflict, QoL pauses its features until you remove the conflicting pack and restart. The game’s singleplayer menu remains available. Waypoints keep their original item ID, and first-time setup can import your old Night Vision preference.
 
 ## Features
 
@@ -29,9 +29,9 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Mobs | **Banner Range Adjustment** | In singleplayer, a monster banner on any island blocks matching natural spawns across all islands in the same save, without affecting statues. Removing the last matching banner in the save restores vanilla spawning. On by default. |
 | Codex | **Undiscovered Previews** | Shows faded art in the Codex, island collection rewards, and crafting stations. Locked Codex entries, crafting recipes, and Bard songs show their names. The Codex also shows discovery hints. Crafting, effect descriptions, and drops still follow the original unlock rules. Always on. |
 | Fuel | **Fuel Machine Chest Supply** | If the backpack cannot cover a connected statue's cost, the Fuel Machine checks all unlocked storage chests within three tiles, including regular, big, and Astral chests. The shared Astral inventory counts once. The machine uses only the Monster Fuel required if there is enough in total. On by default; can be turned off in Mod Settings. |
-| Display | **Night Vision** | Adds separate night-vision and cable-visibility controls beside the minimap, with independently saved preferences. |
+| Display | **Night Vision** | Toggle night vision beside the minimap. Your preference is saved automatically. Use the game's own toggle for cable visibility. |
 
-The Windows drawing and chest-supply bridge verifies the running game build. It supports Steam public build `27119567` and leaves the original behavior intact on unmatched builds.
+The Windows drawing and chest-supply bridge verifies the running game build. It supports Steam public build `27515571` and leaves the original behavior intact on unmatched builds.
 
 ## GPS quick start
 

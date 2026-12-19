@@ -1,8 +1,8 @@
 #include "qol_game_calls.h"
 #include "qol_yyc.h"
 
-enum { sprite_ext = 0x09d8f400, call_builtin = 0x09d3f5b0 };
-enum { mask_string = 0x09532d70, assign_value = 0x00299780, npc_is_unlocked = 0x08d4fbf0 };
+enum { sprite_ext = 0x0712f020, call_builtin = 0x070df1d0 };
+enum { mask_string = 0x0685ddc0, assign_value = 0x002b2ec0, npc_is_unlocked = 0x05e30490 };
 
 typedef void (*SpriteExt)(void *, int, float, float, float, float, float, float, uint32_t, float);
 typedef QolValue *(*AssignValue)(QolValue *, const QolValue *);
@@ -61,18 +61,18 @@ __declspec(dllexport) double qol_preview_enabled(double enabled) {
         unsigned char *game = qol_current_game();
         const QolGameCall calls[] = {
             // Island checklist, crafting list, ingredients, crafting result.
-            SPRITE(0x0996e225), SPRITE(0x09983226), SPRITE(0x09986b86), SPRITE(0x0998875d),
+            SPRITE(0x06cff0d5), SPRITE(0x06d13a96), SPRITE(0x06d173f6), SPRITE(0x06d18fcd),
             // Original Codex inspectors.
-            SPRITE(0x0100440a), SPRITE(0x010157c0), SPRITE(0x00ff5443),
-            SPRITE(0x00fde76e), SPRITE(0x00fe9d8a), SPRITE(0x01033202),
+            SPRITE(0x00ccfaf0), SPRITE(0x00ce1109), SPRITE(0x00cc0a9e),
+            SPRITE(0x00ca9859), SPRITE(0x00cb5055), SPRITE(0x00d00325),
             // Unknown entries only; the original outline fog remains separate.
-            LIST(0x00fe4347, 0x00fe4465, 0x00fe46c4),
-            LIST(0x00fef30e, 0x00fef42c, 0x00fef68b),
-            LIST(0x00ffbf22, 0x00ffc040, 0x00ffc29f),
-            LIST(0x0100f654, 0x0100f772, 0x0100f9e9),
-            LIST(0x010384a4, 0x010385c2, 0x01038839),
-            LIST(0x0101e200, 0x0101e31e, 0x0101ea55),
-            {0x0101e5cc, sprite_ext, list_sprite}, // NPC's additional head layer.
+            LIST(0x00caf4df, 0x00caf60f, 0x00caf87a),
+            LIST(0x00cba7cf, 0x00cba8ff, 0x00cbab6a),
+            LIST(0x00cc7642, 0x00cc7772, 0x00cc79dd),
+            LIST(0x00cdae2b, 0x00cdaf5a, 0x00cdb1dd),
+            LIST(0x00d0724f, 0x00d0737e, 0x00d07601),
+            LIST(0x00ce9ed4, 0x00cea003, 0x00cea75d),
+            {0x00cea2c5, sprite_ext, list_sprite}, // NPC's additional head layer.
         };
         if (!game) preview_hook = -1;
         else {
@@ -116,22 +116,22 @@ __declspec(dllexport) double qol_codex_names_enabled(double enabled) {
         const QolGameCall calls[] = {
             // Only the selected title's string-to-symbol call. The separate
             // description mask in upgrades is left untouched.
-            {0x01004550, mask_string, codex_name}, // Enemy
-            {0x01015aa1, mask_string, codex_name}, // NPC
-            {0x01015099, npc_is_unlocked, codex_npc_unlock}, // Observe the existing check.
-            {0x01015a08, assign_value, codex_npc_title}, // Locked NPC title's saved-name override.
-            {0x00ff558f, mask_string, codex_name}, // Fish and fishing chest
-            {0x00fde8ba, mask_string, codex_name}, // Cooking result
-            {0x00fe9eca, mask_string, codex_name}, // Cube recipe
-            {0x01033382, mask_string, codex_name}, // Permanent upgrade
-            {0x09938d00, mask_string, codex_name},
-            {0x09989096, 0x002b80c0, show_recipe_title},
+            {0x00ccfc36, mask_string, codex_name}, // Enemy
+            {0x00ce13f6, mask_string, codex_name}, // NPC
+            {0x00ce0863, npc_is_unlocked, codex_npc_unlock}, // Observe the existing check.
+            {0x00ce135d, assign_value, codex_npc_title}, // Locked NPC title's saved-name override.
+            {0x00cc0be6, mask_string, codex_name}, // Fish and fishing chest
+            {0x00ca99a1, mask_string, codex_name}, // Cooking result
+            {0x00cb51a8, mask_string, codex_name}, // Cube recipe
+            {0x00d0062d, mask_string, codex_name}, // Permanent upgrade
+            {0x06ccae29, mask_string, codex_name},
+            {0x06d19906, 0x002d1810, show_recipe_title},
         };
         if (!game) codex_names_hook = -1;
         else {
             symbolize = (QolScript)(game + mask_string);
             npc_unlocked = (QolScript)(game + npc_is_unlocked);
-            recipe_title_known = (TitleKnown)(game + 0x002b80c0);
+            recipe_title_known = (TitleKnown)(game + 0x002d1810);
             copy_value = (AssignValue)(game + assign_value);
             codex_names_hook = qol_game_calls_install(game, calls, sizeof calls / sizeof calls[0]) ? 1 : -1;
         }
@@ -142,15 +142,11 @@ __declspec(dllexport) double qol_codex_names_enabled(double enabled) {
 }
 
 enum {
-    mob_is_unlocked = 0x010699c0, draw_gui_text = 0x0783c210,
-    value_truth = 0x09d24b70, literal_string = 0x09d3efc0,
-    find_variable = 0x09df31c0, read_variable = 0x09d41b00, drop_value = 0x00299530
+    mob_is_unlocked = 0x00d38680, draw_gui_text = 0x04897040,
+    value_truth = 0x070c4790, literal_string = 0x070debe0
 };
 typedef unsigned char (*ValueTruth)(const QolValue *);
 typedef void (*LiteralString)(QolValue *, const char *);
-typedef int (*FindVariable)(void *, const char *);
-typedef void (*ReadVariable)(void *, int, int32_t, QolValue *, unsigned char, unsigned char);
-typedef void (*DropValue)(QolValue *);
 
 static QolScript mob_unlocked, native_text;
 static ValueTruth is_true;
@@ -187,12 +183,12 @@ __declspec(dllexport) double qol_codex_clues_enabled(double enabled) {
     if (!codex_clues_hook) {
         unsigned char *game = qol_current_game();
         const QolGameCall calls[] = {
-            {0x01033872, mask_string, codex_upgrade_clue},
-            {0x0100399c, mob_is_unlocked, codex_mob_unlock},
+            {0x00d01172, mask_string, codex_upgrade_clue},
+            {0x00ccf082, mob_is_unlocked, codex_mob_unlock},
             // The stock stat and habitat lines emit only question marks when
             // locked. No change to the location hint or defeat progress bar.
-            {0x01005079, draw_gui_text, codex_mob_stats},
-            {0x01005883, draw_gui_text, codex_mob_stats},
+            {0x00cd075f, draw_gui_text, codex_mob_stats},
+            {0x00cd0f6e, draw_gui_text, codex_mob_stats},
         };
         if (!game) codex_clues_hook = -1;
         else {

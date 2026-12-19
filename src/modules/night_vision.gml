@@ -1,28 +1,21 @@
-// Night Vision 1.1.0 -- Tinkerlands' official GML mod runtime.
+// Night Vision -- Tinkerlands' official GML mod runtime.
 // Full ambient light is scoped to rendering; world time keeps running normally.
 
-function QOL_NV_LoadSetting(_key, _default) {
+function QOL_NV_LoadSetting() {
     ini_open("sirans_qol.ini");
-    var _enabled = ini_read_real("NightVision", _key, _default) != 0;
+    var _enabled = ini_read_real("NightVision", "enabled", 1) != 0;
     ini_close();
     return _enabled;
 }
 
 function QOL_NV_State() {
     if (variable_global_exists("__QoLNightVisionState")) return variable_global_get("__QoLNightVisionState");
-    var _enabled = QOL_NV_LoadSetting("enabled", 1);
-    var _cables = QOL_NV_LoadSetting("show_cables", 1);
-    var _s = {enabled: _enabled, showCables: _cables, cableAvailable: false, hiddenCableBuffs: [],
-        cableBuffPlayer: noone, originalPlayerBuffs: undefined,
-        visible: false, hovered: 0, held: false, layoutWidth: -1, layoutHeight: -1,
-        previousDown: false, rect: [0, 0, 0, 0], cableRect: [0, 0, 0, 0], scale: 1, light: undefined,
+    var _s = {enabled: QOL_NV_LoadSetting(),
+        visible: false, hovered: false, held: false, layoutWidth: -1, layoutHeight: -1,
+        previousDown: false, rect: [0, 0, 0, 0], scale: 1, light: undefined,
         lightSaved: false, oldAmbient: 0, lowPlayer: noone, oldLowLight: undefined,
         shielded: false, savedInput: [],
         icon: asset_get_index("sprItemAccesoryEyeOfTruth"),
-        cableIcon: asset_get_index("sprItemWireRed"),
-        equipmentItems: method(undefined, asset_get_index("container_get_item_list")),
-        activeInventoryItems: method(undefined, asset_get_index("_get_active_on_inventory_item_list")),
-        hasBuff: method(undefined, asset_get_index("entity_buff_ongoing")),
         mapIcon: asset_get_index("sprGUIIngameIconMap"),
         setTooltip: method(undefined, asset_get_index("set_tooltip"))};
     variable_global_set("__QoLNightVisionState", _s);
@@ -32,86 +25,14 @@ function QOL_NV_State() {
 function QOL_NV_SetEnabled(_s, _enabled) {
     if (_s.enabled == _enabled) return;
     _s.enabled = _enabled;
-    QOL_NV_SaveSetting("enabled", _enabled);
-}
-
-function QOL_NV_SaveSetting(_key, _enabled) {
     ini_open("sirans_qol.ini");
-    ini_write_real("NightVision", _key, _enabled ? 1 : 0);
+    ini_write_real("NightVision", "enabled", _enabled ? 1 : 0);
     ini_close();
 }
 
-function QOL_NV_Label(_enabled, _cables, _available) {
-    var _chinese = QOL_Language() == 1;
-    if (_cables) {
-        if (!_available) {
-            if (_chinese) return "缆线：当前无法查看";
-            return "Cables: Cable vision unavailable";
-        }
-        if (_chinese) return _enabled ? "缆线：显示" : "缆线：隐藏";
-        return _enabled ? "Cables: ON" : "Cables: OFF";
-    }
-    if (_chinese) return _enabled ? "夜视：开" : "夜视：关";
+function QOL_NV_Label(_enabled) {
+    if (QOL_Language() == 1) return _enabled ? "夜视：开" : "夜视：关";
     return _enabled ? "Night Vision: ON" : "Night Vision: OFF";
-}
-
-function QOL_NV_CableAvailable(_s) {
-    var _player = MY_PLAYER;
-    return instance_exists(_player) && _s.hasBuff(_player, E_BUFFS.cable_vision);
-}
-
-function QOL_NV_WithoutCableBuff(_buffs) {
-    var _remaining = [];
-    for (var _i = 0; _i < array_length(_buffs); _i++) {
-        var _buff = _buffs[_i];
-        if (_buff[0] != E_BUFFS.cable_vision) array_push(_remaining, _buff);
-    }
-    if (array_length(_remaining) != array_length(_buffs)) return _remaining;
-    return undefined;
-}
-
-function QOL_NV_MaskItemCableBuff(_s, _item, _key) {
-    if (_item == 0 || is_undefined(_item)) return;
-    var _buffs = ds_map_find_value(_item, _key);
-    if (!is_array(_buffs)) return;
-    var _remaining = QOL_NV_WithoutCableBuff(_buffs);
-    if (is_undefined(_remaining)) return;
-    array_push(_s.hiddenCableBuffs, {item: _item, key: _key, buffs: _buffs});
-    ds_map_replace(_item, _key, _remaining);
-}
-
-function QOL_NV_HideCableOverlay(_s) {
-    var _player = MY_PLAYER;
-    // Mirror the sources used by the native world renderer's cable-vision check.
-    var _equipment = _s.equipmentItems(_player.equipmentContainer);
-    for (var _i = 0; _i < ds_list_size(_equipment); _i++) {
-        var _item = ds_list_find_value(_equipment, _i);
-        QOL_NV_MaskItemCableBuff(_s, _item, E_ITEM_DATA.buff_list);
-        QOL_NV_MaskItemCableBuff(_s, _item, E_ITEM_DATA.set_buff);
-    }
-    var _inventory = _s.activeInventoryItems();
-    for (var _i = 0; _i < array_length(_inventory); _i++) {
-        QOL_NV_MaskItemCableBuff(_s, _inventory[_i], E_ITEM_DATA.buff_list);
-    }
-    var _remaining = QOL_NV_WithoutCableBuff(_player.buffs);
-    if (!is_undefined(_remaining)) {
-        _s.cableBuffPlayer = _player;
-        _s.originalPlayerBuffs = _player.buffs;
-        _player.buffs = _remaining;
-    }
-}
-
-function QOL_NV_RestoreCableBuffs(_s) {
-    for (var _i = 0; _i < array_length(_s.hiddenCableBuffs); _i++) {
-        var _record = _s.hiddenCableBuffs[_i];
-        ds_map_replace(_record.item, _record.key, _record.buffs);
-    }
-    if (array_length(_s.hiddenCableBuffs) > 0) _s.hiddenCableBuffs = [];
-    if (instance_exists(_s.cableBuffPlayer)) {
-        _s.cableBuffPlayer.buffs = _s.originalPlayerBuffs;
-        _s.cableBuffPlayer = noone;
-        _s.originalPlayerBuffs = undefined;
-    }
 }
 
 function QOL_NV_Visible() {
@@ -151,9 +72,6 @@ function QOL_NV_Layout(_s, _gw, _gh) {
     var _top = (6 + _mapCenterY) * _scale;
     var _y = round(_top);
     _s.rect = [_x, _y, _x + _w, _y + _h];
-    // Use the native toolbar's centre-to-centre pitch, vertically.
-    var _cableY = round(_top + 18 * _scale);
-    _s.cableRect = [_x, _cableY, _x + _w, _cableY + _h];
     return true;
 }
 
@@ -214,27 +132,21 @@ function QOL_NV_Hit(_input, _r) {
 function QOL_NV_Frame(_s, _input, _visible, _gw, _gh) {
     if (QOL_NV_Layout(_s, _gw, _gh)) {
         _s.eyeDraw = QOL_NV_IconLayout(_s.rect, _s.icon, _s.scale);
-        _s.cableDraw = QOL_NV_IconLayout(_s.cableRect, _s.cableIcon, _s.scale);
     }
     _s.visible = _visible;
-    _s.hovered = 0;
+    _s.hovered = false;
     var _capture = _s.held;
     if (!_visible || !_input.focused) {
         _s.held = false;
         _s.previousDown = _input.down;
         return _capture;
     }
-    if (QOL_NV_Hit(_input, _s.rect)) _s.hovered = 1;
-    else if (QOL_NV_Hit(_input, _s.cableRect)) _s.hovered = 2;
-    if (_s.hovered != 0 && _input.pressed && !_s.previousDown) {
-        if (_s.hovered == 1) QOL_NV_SetEnabled(_s, !_s.enabled);
-        else if (_s.cableAvailable) {
-            _s.showCables = !_s.showCables;
-            QOL_NV_SaveSetting("show_cables", _s.showCables);
-        }
+    _s.hovered = QOL_NV_Hit(_input, _s.rect);
+    if (_s.hovered && _input.pressed && !_s.previousDown) {
+        QOL_NV_SetEnabled(_s, !_s.enabled);
         _s.held = true;
     }
-    _capture = _capture || _s.held || _s.hovered != 0;
+    _capture = _capture || _s.held || _s.hovered;
     if (!_input.down) _s.held = false;
     _s.previousDown = _input.down;
     return _capture;
@@ -301,13 +213,12 @@ function QOL_NV_DrawIcon(_d, _enabled) {
 }
 
 function QOL_NV_SubmitTooltip(_s) {
-    if (!_s.visible || _s.hovered == 0 || !QOL_NV_Visible()) return;
-    var _cables = _s.hovered == 2;
-    var _r = _cables ? _s.cableRect : _s.rect;
+    if (!_s.visible || !_s.hovered || !QOL_NV_Visible()) return;
+    var _r = _s.rect;
     // Native toolbar tooltips sit to the left, with right-aligned text.
     // Submit before Draw GUI: objGUIIngameController draws the native purple
     // capsule in GUI End and clears it each frame, including after hover ends.
-    var _label = "[fa_right]" + QOL_NV_Label(_cables ? _s.showCables : _s.enabled, _cables, _s.cableAvailable);
+    var _label = "[fa_right]" + QOL_NV_Label(_s.enabled);
     var _x = (_r[0] + _r[2]) / 2 - 20 * _s.scale;
     var _y = (_r[1] + _r[3]) / 2;
     _s.setTooltip(_label, _x, _y);
@@ -319,7 +230,7 @@ OnModLoad(function() {
         asset_get_index("objGUIMenuController"), asset_get_index("objGUIMapChartController")];
     if (!QOL_Enabled("night_vision")) return;
     QOL_NV_State();
-    show_debug_message("NightVision: loaded 1.1.0");
+    show_debug_message("NightVision: loaded");
 });
 
 OnModUpdate(function() {
@@ -327,7 +238,6 @@ OnModUpdate(function() {
     var _s = QOL_NV_State();
     QOL_NV_RestoreLight(_s);
     QOL_NV_RestoreInput(_s);
-    _s.cableAvailable = QOL_NV_CableAvailable(_s);
     var _input = QOL_NV_ReadInput();
     var _visible = QOL_NV_Visible();
     var _gw = display_get_gui_width();
@@ -339,23 +249,13 @@ OnModUpdate(function() {
 
 OnModDraw(function() {
     if (!QOL_Enabled("night_vision")) return;
-    var _s = QOL_NV_State();
-    QOL_NV_ApplyLight(_s);
-    // World Draw End reads the native cable-vision effect before compositing
-    // its native overlay. Hide only that effect, and only for world rendering.
-    _s.cableAvailable = QOL_NV_CableAvailable(_s);
-    if (_s.cableAvailable && !_s.showCables) QOL_NV_HideCableOverlay(_s);
+    QOL_NV_ApplyLight(QOL_NV_State());
 });
 
 OnModDrawEnd(function() {
     if (!QOL_Enabled("night_vision")) return;
     var _s = QOL_NV_State();
     QOL_NV_SubmitTooltip(_s);
-});
-
-OnModDrawGUI(function() {
-    if (!QOL_Enabled("night_vision")) return;
-    QOL_NV_RestoreCableBuffs(QOL_NV_State());
 });
 
 OnModDrawGUIEnd(function() {
@@ -373,9 +273,6 @@ OnModDrawGUIEnd(function() {
     }
     // The map or a menu may have opened after Update. Check once for the whole strip.
     if ((!_vision && !_pickup) || !QOL_NV_Visible()) return;
-    if (_vision) {
-        QOL_NV_DrawIcon(_v.eyeDraw, _v.enabled);
-        QOL_NV_DrawIcon(_v.cableDraw, _v.cableAvailable && _v.showCables);
-    }
+    if (_vision) QOL_NV_DrawIcon(_v.eyeDraw, _v.enabled);
     if (_pickup) QOL_AP_DrawButton(_a);
 });

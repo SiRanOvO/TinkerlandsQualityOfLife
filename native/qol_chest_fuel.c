@@ -2,12 +2,9 @@
 #include "qol_yyc.h"
 #include <string.h>
 
-enum { particle_at = 0x011975f0, spawn_mob = 0x0118a810 };
+enum { particle_at = 0x00e686c0, spawn_mob = 0x00e5b8e0 };
 
 typedef QolValue *(*CallMethod)(void *, void *, QolValue *, int, QolValue *, QolValue **);
-typedef int (*FindDynamicVariable)(void *, const char *);
-typedef void (*ReadVariable)(void *, int, int32_t, QolValue *, unsigned char, unsigned char);
-typedef void (*DropValue)(QolValue *);
 
 static unsigned char *image;
 static QolScript original_particle, original_spawn;
@@ -19,11 +16,11 @@ static struct {
 
 static int charge_chests(void *self, void *other, QolValue **args) {
     void *global;
-    memcpy(&global, image + 0x0bea57f0, sizeof global);
-    FindDynamicVariable find = (FindDynamicVariable)(image + 0x09df31c0);
-    ReadVariable read = (ReadVariable)(image + 0x09d41b00);
-    CallMethod invoke = (CallMethod)(image + 0x09d3f6e0);
-    DropValue drop = (DropValue)(image + 0x00299530);
+    memcpy(&global, image + 0x092206a0, sizeof global);
+    FindVariable find = (FindVariable)(image + find_variable);
+    ReadVariable read = (ReadVariable)(image + read_variable);
+    CallMethod invoke = (CallMethod)(image + 0x070df300);
+    DropValue drop = (DropValue)(image + drop_value);
     QolValue callback = {.kind = QOL_UNDEFINED}, paid = {.kind = QOL_UNDEFINED};
     const int id = find(global, "__QOL_ChestFuelPay");
     read(global, id, INT32_MIN, &callback, 0, 0);
@@ -52,7 +49,8 @@ QolValue *qol_fuel_spawn(void *self, void *other, QolValue *result, int argc, Qo
         machine.frame = NULL;
         if (args[6]->kind == QOL_BOOL && args[6]->value.real == 1.0) {
             QolValue x = machine.x, y = machine.y, region = machine.region, cost;
-            memcpy(&cost, frame + 0x250, sizeof cost);
+            // world_cable_trigger stores the actual statue cost returned by db_interactable here.
+            memcpy(&cost, frame + 0x2e0, sizeof cost);
             QolValue *request[] = {&x, &y, &region, &cost};
             if (charge_chests(self, other, request)) {
                 QolValue funded = qol_bool(0);
@@ -74,8 +72,8 @@ __declspec(dllexport) double qol_chest_fuel_enabled(double enabled) {
     if (!fuel_hook) {
         image = qol_current_game();
         const QolGameCall calls[] = {
-            {0x095e129a, particle_at, qol_capture_machine},
-            {0x095e180f, spawn_mob, qol_fund_spawn},
+            {0x0694101b, particle_at, qol_capture_machine},
+            {0x069417bf, spawn_mob, qol_fund_spawn},
         };
         if (!image) fuel_hook = -1;
         else {

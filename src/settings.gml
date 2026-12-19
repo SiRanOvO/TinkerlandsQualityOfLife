@@ -31,7 +31,7 @@ function QOL_Model() {
         QOL_Setting("five_gift_amity", ["Five Gift Amity", "NPC送礼简化"], ["Each accepted gift adds one fifth of maximum amity.", "每次送礼增加五分之一的好感上限。"], true),
         QOL_Setting("map_auto_explore", ["Map Auto Explore", "地图自动探索"], ["Reveal the current region; disabling keeps explored areas.", "自动探索当前区域；关闭后保留已探索地图。"], false),
         QOL_Setting("movable_waypoints", ["Movable Waypoints", "可移动路标"], ["Disabling prevents dismantling; carried waypoints stay usable.", "关闭后不能拆路标，已有路标仍可放置。"], true),
-        QOL_Setting("night_vision", ["Night Vision", "更好的视觉效果"], ["Show the in-game Night Vision and cable visibility controls.", "在局内显示夜视和缆线开关。"], true),
+        QOL_Setting("night_vision", ["Night Vision", "夜视"], ["Show the Night Vision toggle beside the minimap.", "在小地图旁显示夜视开关。"], true),
         QOL_Setting("quest_refresh", ["NPC Quest Refresh", _questText.label], ["Replace the current repeatable quest with a different eligible one.", _questText.help], false),
         QOL_Setting("phoenix_phasing", ["Phoenix Mount Phasing", "凤凰坐骑虚化"], ["Day and Night Phoenixes ignore terrain slowdowns and pass through obstacles except walls.", "白昼凤凰和暗夜凤凰可穿过非墙障碍，免受水域等地形减速影响。"], false),
         QOL_Setting("gps", ["GPS", "GPS"], ["Track entities, place map pins and navigate to one selected target.", "显示实体雷达、管理地图标记，并指引前往一个选中目标。"], false),
@@ -100,11 +100,9 @@ function QOL_MigrateVisualSettings() {
     if (_done) return;
     ini_open("night_vision.ini");
     var _night = ini_read_real("NightVision", "enabled", 1);
-    var _cables = ini_read_real("NightVision", "show_cables", 1);
     ini_close();
     ini_open("sirans_qol.ini");
     ini_write_real("NightVision", "enabled", _night);
-    ini_write_real("NightVision", "show_cables", _cables);
     ini_write_real("migration", "night_vision", 1);
     ini_close();
 }

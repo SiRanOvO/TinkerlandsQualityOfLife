@@ -88,9 +88,9 @@ function QOL_AP_UpdateButton(_s) {
     _s.visible = QOL_NV_Visible();
     _s.hovered = false;
     if (_s.visible && QOL_NV_Layout(_s, display_get_gui_width(), display_get_gui_height())) {
-        // Third position on the vertical strip, clear of both visual controls.
-        _s.rect[1] += round(36 * _s.scale);
-        _s.rect[3] += round(36 * _s.scale);
+        // One native toolbar step below the night-vision button.
+        _s.rect[1] += round(18 * _s.scale);
+        _s.rect[3] += round(18 * _s.scale);
         _s.buttonDraw = QOL_NV_IconLayout(_s.rect, _s.icon, _s.scale);
         _s.split = undefined;
     }
