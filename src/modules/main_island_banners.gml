@@ -1,5 +1,6 @@
 function QOL_MB_IslandRegion(_world, _region) {
-    return _region == 0 || (_region == 2 && _world.hasCaves);
+    var _name = _world.regions[_region].name;
+    return _name == "Overworld" || (_name == "Caves" && _world.hasCaves);
 }
 
 function QOL_MB_BannerCatalog() {
@@ -68,12 +69,21 @@ function QOL_MB_MarkMobs(_banned, _mobs) {
 
 function QOL_MB_Refresh(_s, _world) {
     var _buffers = variable_global_get("WORLD_BUFFER_INTERACTABLE_ID");
-    var _surface = _buffers[0];
-    var _caves = _world.hasCaves ? _buffers[2] : undefined;
-    var _newIsland = _s.world != _world || _s.islandId != _world.islandID || _s.islandName != _world.name
-        || _s.surface != _surface || _s.caves != _caves;
+    var _newIsland = _s.world != _world || _s.islandId != _world.islandID || _s.islandName != _world.name;
+    var _live = _s.live;
+    for (var _i = 0; !_newIsland && _i < array_length(_live); _i++) {
+        var _area = _live[_i];
+        _newIsland = _area.ids != _buffers[_area.region];
+    }
     if (!_s.dirty && !_s.savedDirty && !_newIsland) return;
     if (_s.savedDirty || _newIsland) {
+        _live = [];
+        for (var _i = 0; _i < array_length(_world.regions); _i++) {
+            if (!QOL_MB_IslandRegion(_world, _i)) continue;
+            var _r = _world.regions[_i];
+            array_push(_live, {region: _i, ids: _buffers[_i], cells: _r.width * _r.height});
+        }
+        _s.live = _live;
         var _scope = QOL_MB_SaveScope(_s, _world);
         _s.savedBanned = QOL_MB_ReadOtherIslands(_s, _scope);
         _s.root = _scope.root;
@@ -82,18 +92,12 @@ function QOL_MB_Refresh(_s, _world) {
     }
     var _banned = {};
     QOL_MB_MergeBanned(_banned, _s.savedBanned);
-    var _r = _world.regions[0];
-    QOL_MB_ScanRegion(_s, _surface, _r.width * _r.height, _banned);
-    if (!is_undefined(_caves)) {
-        var _r = _world.regions[2];
-        QOL_MB_ScanRegion(_s, _caves, _r.width * _r.height, _banned);
-    }
+    for (var _i = 0; _i < array_length(_live); _i++)
+        QOL_MB_ScanRegion(_s, _live[_i].ids, _live[_i].cells, _banned);
     _s.banned = _banned;
     _s.world = _world;
     _s.islandId = _world.islandID;
     _s.islandName = _world.name;
-    _s.surface = _surface;
-    _s.caves = _caves;
     _s.dirty = false;
 }
 
@@ -129,7 +133,7 @@ OnModUpdate(function() {
     if (!variable_global_exists("__QOL_MainBanners")) {
         var _s = {catalog: QOL_MB_BannerCatalog(), online: method(undefined, asset_get_index("net_is_connected")),
             director: undefined, nativeCandidate: undefined, dirty: true, world: undefined,
-            islandId: undefined, islandName: undefined, surface: undefined, caves: undefined, banned: {},
+            islandId: undefined, islandName: undefined, live: [], banned: {},
             root: "", slot: "", savedDirty: true, savedBanned: {}};
         // A named Apollo function is a mod-local script ID; native YYC needs a callback value.
         _s.hook = function(_i, _j, _region, _player, _arg4, _arg5) {

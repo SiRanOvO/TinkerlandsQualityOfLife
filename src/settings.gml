@@ -70,12 +70,12 @@ function QOL_Conflicts() {
         "FiveGiftAmity@main": "FiveGiftAmity", "MapAutoExplore@MapAutoExplore": "Map Auto Explore",
         "MovableWaypoints@main": "Movable Waypoints", "NightVision@main": "NightVision"};
     var _found = [];
-    var _scripts = variable_global_get("__DB_SCRIPT");
+    var _scripts = variable_global_get("__DB_SCRIPT"), _key = variable_global_get("__STR_E_SCRIPT_DATA").key;
     for (var _i = 0; _i < array_length(_scripts); _i++) {
         var _row = _scripts[_i];
-        if (!is_array(_row) || array_length(_row) < 2 || !is_string(_row[1])) continue;
-        if (!variable_struct_exists(_names, _row[1])) continue;
-        var _name = variable_struct_get(_names, _row[1]);
+        if (!is_array(_row) || array_length(_row) <= _key || !is_string(_row[_key])) continue;
+        if (!variable_struct_exists(_names, _row[_key])) continue;
+        var _name = variable_struct_get(_names, _row[_key]);
         array_push(_found, _name);
     }
     return _found;

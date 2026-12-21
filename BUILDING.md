@@ -6,7 +6,7 @@ Keep both `siranlib.py` and `src/siranlib.gml` in the source checkout. The latte
 The Windows build for Steam public 27515571 uses GCC 16.2.0. Run these commands from the repository root. The output filenames and linker options keep both embedded libraries reproducible with that toolchain.
 
 ```text
-gcc -O3 -DNDEBUG -Wall -Wextra -shared -s "-Wl,--no-insert-timestamp,--image-base,0x20a980000" native/qol_route.c native/qol_route_index.c -o route.dll
+gcc -O3 -DNDEBUG -Wall -Wextra -shared -s "-Wl,--no-insert-timestamp,--image-base,0x28bd00000" native/qol_route.c native/qol_route_index.c -o route.dll
 gcc -O3 -DNDEBUG -Wall -Wextra -shared -s "-Wl,--no-insert-timestamp,--image-base,0x28bc00000" native/qol_game_calls.c native/qol_preview.c native/qol_chest_fuel.c native/qol_chest_fuel_entry.S -o discovery.dll
 python -B build.py --native-library route.dll --discovery-library discovery.dll
 ```

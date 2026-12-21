@@ -48,9 +48,8 @@ function QOL_GPS_MarkerPopup(_s, _l, _input, _overPanel) {
 function QOL_GPS_MapPoint(_x, _y) {
     var _tx = (_x - MINIMAP.x) / MINIMAP.scale;
     var _ty = (_y - MINIMAP.y) / MINIMAP.scale;
-    if (_y < 35 * GUI_SCALE || _tx < 0 || _ty < 0
-        || _tx >= surface_get_width(MINIMAP.surfaceWorld)
-        || _ty >= surface_get_height(MINIMAP.surfaceWorld)) return undefined;
+    var _r = WORLD.regions[MY_PLAYER.netRegion];
+    if (_y < 35 * GUI_SCALE || _tx < 0 || _ty < 0 || _tx >= _r.width || _ty >= _r.height) return undefined;
     return [floor(_tx) * 16 + 8, floor(_ty) * 16 + 8];
 }
 

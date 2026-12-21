@@ -56,10 +56,7 @@ OnModLoad(function() {
         for (var _j = -3; _j <= 3; _j++)
             for (var _i = -3; _i <= 3; _i++)
                 if (_i * _i + _j * _j == _distance) array_push(_cells, [_i, _j]);
-    var _items = variable_global_get("__DB_ITEM"), _fuel = -1;
-    for (var _n = 1; _n < array_length(_items); _n++) {
-        if (is_array(_items[_n]) && _items[_n][1] == "monster_fuel") { _fuel = _n; break; }
-    }
+    var _fuel = QOL_DiscoveryNamedId(QOL_DiscoveryDB("ITEM"), "monster_fuel");
     global.__QOL_ChestFuel = {item: _fuel, cells: _cells, rows: variable_global_get("__DB_INTERACTABLE"),
         chest: asset_get_index("objInteractableChest"), astral: asset_get_index("objInteractableChestAstral"),
         idAt: QOL_FuelNative("world_get_interactable_id_ij"),

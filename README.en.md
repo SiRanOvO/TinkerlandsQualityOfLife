@@ -6,7 +6,7 @@
 
 ## Install or upgrade
 
-1. Close the game. Download `SiRans_QoL_1.7.1.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest).
+1. Close the game. Download `SiRans_QoL_1.7.2.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest).
 2. Put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
 3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, Phoenix Mount Phasing, and Auto Pickup Range Adjustment are off by default.
 
@@ -24,7 +24,7 @@ If you used any of the legacy standalone mods, remove their old ZIPs as well. If
 | Town | **Five Gift Amity** | Each accepted gift gives one fifth of maximum amity, regardless of gift preference. Existing amity is not reset. |
 | Town | **NPC Quest Refresh** | Click the blue arrow below the abandon button to swap the current repeatable quest for another from the base-game pool. Progress on the replaced quest is cleared. |
 | Town | **Restore Penguin Interest** | In singleplayer, earn the vanilla rate on your full vault balance. You can still collect only once per day. On by default. Turn it off to restore the 10 gold payout cap. |
-| Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through obstacles other than walls. Water and webs no longer slow them down. Speed boosts from paths still apply. |
+| Travel | **Phoenix Mount Phasing** | In singleplayer, Day and Night Phoenix mounts can pass through obstacles other than walls. Water and webs do not slow them down. Both mounts accelerate and turn normally on Christmas Island ice and retain speed bonuses from paths. |
 | Loot | **Auto Pickup Range Adjustment** | In singleplayer, click the backpack beside the minimap to cycle between the whole game view, within 1.5 tiles of the player, and no auto pickup. The mode is saved; disabling the feature in Mod Settings restores vanilla pickup. |
 | Mobs | **Banner Range Adjustment** | In singleplayer, a monster banner on any island blocks matching natural spawns across all islands in the same save, without affecting statues. Removing the last matching banner in the save restores vanilla spawning. On by default. |
 | Codex | **Undiscovered Previews** | Shows faded art in the Codex, island collection rewards, and crafting stations. Locked Codex entries, crafting recipes, and Bard songs show their names. The Codex also shows discovery hints. Crafting, effect descriptions, and drops still follow the original unlock rules. Always on. |

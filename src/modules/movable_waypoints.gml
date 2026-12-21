@@ -4,23 +4,20 @@ function QOL_MW_Native(_name) {
 }
 
 function QOL_MW_ItemRow(_state) {
-    var _items = variable_global_get("__DB_ITEM");
+    var _items = variable_global_get("__DB_ITEM"), _fields = variable_global_get("__STR_E_ITEM_DATA");
     var _index = _state.item;
-    if (_index < 0 || _index >= array_length(_items) || _items[_index][1] != "@ITEM_KEY@") {
-        _index = -1;
-        for (var _i = 0; _i < array_length(_items); _i++) {
-            if (is_array(_items[_i]) && _items[_i][1] == "@ITEM_KEY@") { _index = _i; break; }
-        }
+    if (_index < 0 || _index >= array_length(_items) || _items[_index][_fields.key] != "@ITEM_KEY@") {
+        _index = QOL_DiscoveryNamedId(QOL_DiscoveryDB("ITEM"), "@ITEM_KEY@", 0);
         _state.item = _index;
     }
     if (_index < 0) return;
     var _item = _items[_index];
     var _name = QOL_Language() == 1 ? "路标" : "Waypoint";
     var _target = _state.online ? undefined : E_INTERACTABLES.teleport;
-    if (_item[E_ITEM_DATA.build_block] == _target && _item[2] == _name) return;
+    if (_item[E_ITEM_DATA.build_block] == _target && _item[_fields.name] == _name) return;
     // Keep the placed block native: world saves contain `teleport`, not a Mod ID.
     _item[E_ITEM_DATA.build_block] = _target;
-    _item[2] = _name;
+    _item[_fields.name] = _name;
     _items[_index] = _item;
     variable_global_set("__DB_ITEM", _items);
 }
@@ -82,7 +79,8 @@ OnInteractableCreate(function(_id, _i, _j) {
         var _marker = _markers[_n];
         if (_marker.i == _i && _marker.j == _j && _marker.region == _region && _marker.teleportable) return;
     }
+    var _key = variable_global_get("E_LANG_KEY").K_GENERAL_KEYWORD_WAYPOINT;
     array_push(_markers, {i: _i, j: _j, icon: asset_get_index("sprGUIIngameIconTeleport"),
-        name: _state.lang(625), region: _region, langKey: 625, teleportable: true});
+        name: _state.lang(_key), region: _region, langKey: _key, teleportable: true});
     variable_global_set("WORLD_MINIMAP_MARKERS", _markers);
 });

@@ -6,7 +6,8 @@ function QOL_CodexItemId(_kind, _row, _item) {
     if (_kind == "cube") {
         // The inspector selects a CUBE database row. Only the runtime recipe
         // carries [output, amount, callback, cubeId] after the three grid rows.
-        var _recipe = variable_global_get("__CUBE_RECIPES")[_row[0]];
+        var _cube = QOL_DiscoveryField(QOL_DiscoveryDB("CUBE"), _row, "id");
+        var _recipe = variable_global_get("__CUBE_RECIPES")[_cube];
         return QOL_DiscoveryNamedId(_item, _recipe[3][0]);
     }
     return -1;
@@ -18,9 +19,11 @@ function QOL_CodexHint(_kind, _row) {
     var _known = false, _id = -1, _itemCount = 0;
     var _same = _hint.kind == _kind && _hint.row == _row && _hint.locale == _loc;
     if (_kind == "mobs") {
-        _known = _owner.dropsUnlocked(_row[0]);
+        var _mobId = QOL_DiscoveryField(QOL_DiscoveryDB("MOB"), _row, "id");
+        _known = _owner.dropsUnlocked(_mobId);
     } else if (_kind == "npc") {
-        _known = _owner.npcUnlocked(_row[0]);
+        var _npcId = QOL_DiscoveryField(QOL_DiscoveryDB("NPC"), _row, "id");
+        _known = _owner.npcUnlocked(_npcId);
     } else if (_kind == "fish") {
         _fish = QOL_DiscoveryDB("FISH");
         var _loot = QOL_DiscoveryField(_fish, _row, "loot", []);
@@ -38,7 +41,7 @@ function QOL_CodexHint(_kind, _row) {
         if (_hint.db != _db || _hint.itemCount != _itemCount) _same = false;
         _id = _same ? _hint.item : QOL_CodexItemId(_kind, _row, _item);
         _known = _id <= 0 || (_kind == "cube"
-            ? QOL_DiscoveryContains(variable_global_get("__PLAYER_FLAGS").knownCubeRecipes, _row[0])
+            ? QOL_DiscoveryContains(variable_global_get("__PLAYER_FLAGS").knownCubeRecipes, QOL_DiscoveryField(QOL_DiscoveryDB("CUBE"), _row, "id"))
             : _owner.itemKnown(_id, false));
     }
     // Remember the selected ID even when it yields no hint. Unlock state remains live.
@@ -49,11 +52,12 @@ function QOL_CodexHint(_kind, _row) {
     if (_known) return "";
     if (!is_undefined(_hint.text)) return _hint.text;
     if (_kind == "upgrades") {
-        _hint.text = QOL_DiscoveryUpgradeText(_row[1]);
+        var _key = _row[_fields.key];
+        _hint.text = QOL_DiscoveryUpgradeText(_key);
         if (_hint.text == "") {
             // Keep the old item lookup for additional upgrades not in the stock guides.
             _item = QOL_DiscoveryDB("ITEM");
-            _id = QOL_DiscoveryNamedId(_item, _row[1]);
+            _id = QOL_DiscoveryNamedId(_item, _key);
             if (_id > 0) _hint.text = QOL_CodexPlaceText(_kind, QOL_DiscoveryRecentItemPlaces(_owner, _id, _item));
         }
         return _hint.text;
@@ -62,7 +66,7 @@ function QOL_CodexHint(_kind, _row) {
     switch (_kind) {
         case "mobs": _places = QOL_DiscoveryEnemyPlaces(_row); break;
         case "npc": _places = QOL_DiscoveryNpcPlace(_row); break;
-        case "fish": _places = QOL_DiscoveryFishPlaces(_owner, _fish, _row[0]); break;
+        case "fish": _places = QOL_DiscoveryFishPlaces(_owner, _fish, QOL_DiscoveryField(_fish, _row, "id")); break;
         default: _places = QOL_DiscoveryRecentItemPlaces(_owner, _id, _item);
     }
     var _label = _kind;

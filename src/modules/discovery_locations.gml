@@ -25,10 +25,10 @@ function QOL_DiscoveryContains(_values, _value) {
 function QOL_DiscoveryNamedId(_db, _value, _start = 1) {
     if (QOL_DiscoveryNumber(_value)) return _value;
     if (is_string(_value)) {
-        var _rows = _db.rows, _count = array_length(_rows);
+        var _rows = _db.rows, _count = array_length(_rows), _key = _db.fields.key;
         for (var _n = _start; _n < _count; _n++) {
             var _row = _rows[_n];
-            if (is_array(_row) && _row[1] == _value) return _n;
+            if (is_array(_row) && _row[_key] == _value) return _n;
         }
     }
     return -1;
@@ -169,7 +169,7 @@ function QOL_DiscoveryItemPlaces(_id, _item, _recent) {
     // Pool reachability and its scratch table belong to this single selected item.
     var _pool = QOL_DiscoveryDB("ITEM_POOL"), _fish = QOL_DiscoveryDB("FISH");
     var _poolCount = array_length(_pool.rows);
-    var _query = {item: _id, items: _item, name: is_array(_row) ? _row[1] : undefined, firstName: undefined,
+    var _query = {item: _id, items: _item, name: QOL_DiscoveryField(_item, _row, "key"), firstName: undefined,
         pool: _pool, poolItemsCol: variable_struct_get(_pool.fields, "items"),
         poolHits: array_create(_poolCount, 0), seen: array_create(_poolCount, 0),
         visit: 0, visited: [], shortened: false,
@@ -230,7 +230,7 @@ function QOL_DiscoveryRecentItemPlaces(_owner, _id, _item) {
     if (!is_undefined(_places)) return _places;
     if (!is_undefined(_recent.possible) && !variable_struct_exists(_recent.possible, _key)) {
         var _row = QOL_DiscoveryRow(_item, _id);
-        if (!is_array(_row) || !variable_struct_exists(_recent.possible, _row[1])) return [];
+        if (!is_array(_row) || !variable_struct_exists(_recent.possible, _row[_item.fields.key])) return [];
     }
     _places = QOL_DiscoveryItemPlaces(_id, _item, _recent);
     var _slot = _recent.next;
@@ -246,7 +246,7 @@ function QOL_DiscoveryNpcPlace(_row) {
     var _place = QOL_DiscoveryField(_npc, _row, "appear_in_biome", 0);
     if (QOL_DiscoveryNumber(_place) && _place > 0) return [_place];
     // Independently documented first encounters without an appear_in_biome field.
-    var _key = _row[1], _biome = QOL_DiscoveryDB("BIOME");
+    var _key = _row[_npc.fields.key], _biome = QOL_DiscoveryDB("BIOME");
     switch (_key) {
         case "blacksmith": return [QOL_DiscoveryNamedId(_biome, "desert")];
         case "chef": return [QOL_DiscoveryNamedId(_biome, "snow")];

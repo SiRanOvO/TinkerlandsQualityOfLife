@@ -80,7 +80,6 @@ static const void *span(const char **src, size_t size) {
 }
 
 #include "qol_interactable_counts.h"
-#include "qol_banner_save.h"
 
 static void clear_graph(Graph *g) {
     for (int a = 0; a < 4; ++a) free(g->potentials[a]);

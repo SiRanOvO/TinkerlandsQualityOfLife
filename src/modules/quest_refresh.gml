@@ -41,8 +41,7 @@ function QOL_QR_Replace(_ctx) {
             if (_active[_i] != _old) continue;
             _active[_i] = _replacement;
             variable_global_set("__QUESTS", _active);
-            // Quest DB column 3 is the localized dialogue description.
-            _ctx.dialogue.text = variable_global_get("__DB_QUEST")[_next][3];
+            _ctx.dialogue.text = variable_global_get("__DB_QUEST")[_next][variable_global_get("__STR_E_QUEST_DATA").description];
             return true;
         }
         return false;
@@ -53,7 +52,7 @@ function QOL_QR_Replace(_ctx) {
 function QOL_QR_ButtonRect(_quest) {
     var _scale = GUI_SCALE;
     var _targets = _quest.get_targets_as_array();
-    var _rewards = variable_global_get("__DB_QUEST")[_quest.questID][5];
+    var _rewards = variable_global_get("__DB_QUEST")[_quest.questID][variable_global_get("__STR_E_QUEST_DATA").reward];
     // The native centred stack shifts up by half a 16-unit row for each target/reward row.
     var _extraRows = array_length(_targets) + array_length(_rewards) - 3;
     var _abandon = asset_get_index("sprGUIIngameContractAbandon");

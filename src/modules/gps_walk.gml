@@ -236,7 +236,7 @@ function QOL_GPS_WalkUpdate(_s) {
     var _cell = QOL_GPS_WalkNextCell(_p, _aim);
     QOL_GPS_WalkOpenDoor(_w, _cell[0], _cell[1]);
     var _now = get_timer();
-    var _remaining = point_distance(_p.x, _p.y, _point[0], _point[1]);
+    var _remaining = point_distance(_p.phyX, _p.phyY, _point[0], _point[1]);
     var _turn = _w.index != _index;
     var _recovery = undefined, _aligned = false;
     if (_w.moving && !_turn && _w.recovering) {
@@ -258,9 +258,9 @@ function QOL_GPS_WalkUpdate(_s) {
                 _p.vSpeed = _speed * (_aim[1] - _p.y) / _len;
             }
         }
-    } else if (_remaining < _w.bestDistance - 1 || (delta_time > _stallUs && _remaining < _w.bestDistance)) {
-        // One slow frame can consume the whole timeout before the next movement
-        // step. Count subpixel progress on that frame, but not a stationary foot.
+    } else if (_remaining < _w.bestDistance) {
+        // On ice the first 125 ms can cover less than a pixel. Count only
+        // progress past the nearest physical position reached on this leg.
         _w.bestDistance = _remaining; _w.progressAt = _now;
     } else if (_now - _w.progressAt > _stallUs) {
         if (!_w.recovering && _w.index > 0) {

@@ -1,5 +1,4 @@
 // Target Reforge -- Tinkerlands' official GML mod runtime.
-// Database fields and native UI checked against Steam playtest build 26623239.
 
 function QOL_AR_Strings(_locale) {
     var _cn = _locale != 0;
@@ -37,19 +36,9 @@ function QOL_AR_Strings(_locale) {
     };
 }
 
-function QOL_AR_EnglishAffix(_id) {
-    var _names = ["Normal", "Useless", "Deteriorated", "Old", "Slow", "Fast", "Powerful", "Overpowered", "Legendary", "Lucky", "Critical", "Beast", "Compressed", "Brutal", "Bloody", "Deadly", "Swift", "Rapid", "Hurricane", "Smart", "Blessed", "Spiritual", "Mystic", "Arcane", "Ethereal", "Enlightened", "Mystical", "Enduring", "Energetic", "Vigorous", "Vital", "Fierce", "Destructive", "Savage", "Merciless", "Sturdy", "Guarded", "Unbreakable", "Fortified", "Lightning", "Frenzied", "Turbo", "Blazing"];
-    if (_id >= 0 && _id < array_length(_names)) return _names[_id];
-    return "Normal";
-}
-
 function QOL_AR_AffixName(_id, _locale) {
-    if (_locale == 0) return QOL_AR_EnglishAffix(_id);
-    if (_id == E_ITEM_AFFIX.normal) return "普通";
-    // Resolve at draw time so a language change also updates the displayed affix.
-    var _name = db_affix(_id, E_ITEM_AFFIX_DATA.name);
-    if (is_string(_name) && _name != "") return _name;
-    return QOL_AR_EnglishAffix(_id);
+    if (_id == E_ITEM_AFFIX.normal) return _locale == 0 ? "Normal" : "普通";
+    return db_affix(_id, E_ITEM_AFFIX_DATA.name);
 }
 
 function QOL_AR_Money(_value, _locale) {
@@ -104,7 +93,7 @@ function QOL_AR_Catalog() {
         {ids: [E_ITEM_AFFIX.beast, E_ITEM_AFFIX.pressure]},
         {ids: [E_ITEM_AFFIX.brutal, E_ITEM_AFFIX.bloody, E_ITEM_AFFIX.deadly]},
         {ids: [E_ITEM_AFFIX.fastt, E_ITEM_AFFIX.swift, E_ITEM_AFFIX.rapid, E_ITEM_AFFIX.hurricane]},
-        {ids: [E_ITEM_AFFIX.smart, E_ITEM_AFFIX.blessed, E_ITEM_AFFIX.spiritual, E_ITEM_AFFIX.mystic]},
+        {manaOnly: true, ids: [E_ITEM_AFFIX.smart, E_ITEM_AFFIX.blessed, E_ITEM_AFFIX.spiritual, E_ITEM_AFFIX.mystic]},
         {ids: [E_ITEM_AFFIX.arcane, E_ITEM_AFFIX.ethereal, E_ITEM_AFFIX.enlightened, E_ITEM_AFFIX.mystical]},
         {ids: [E_ITEM_AFFIX.enduring, E_ITEM_AFFIX.energetic, E_ITEM_AFFIX.vigorous, E_ITEM_AFFIX.vital]},
         {ids: [E_ITEM_AFFIX.fierce, E_ITEM_AFFIX.destructive, E_ITEM_AFFIX.savage, E_ITEM_AFFIX.merciless]},
@@ -124,8 +113,7 @@ function QOL_AR_Catalog() {
                 if (_row.stats[_k] > 0) _positive = true;
             }
             if (!_negative && _positive && _row.weight > 0) {
-                _row.english = QOL_AR_EnglishAffix(_row.id);
-                _row.manaOnly = (_g == 5);
+                _row.manaOnly = variable_struct_get(_group, "manaOnly") ?? false;
                 array_push(_candidates, _row);
             }
         }

@@ -24,10 +24,8 @@ function QOL_GPS_NativeFunction() {
                     var _changes = external_define(_file, "qol_route_changes", dll_cdecl, ty_string, 1, ty_string);
                     var _patch = external_define(_file, "qol_route_patch", dll_cdecl, ty_string, 2, ty_string, ty_string);
                     var _countInteractables = external_define(_file, "qol_count_interactables", dll_cdecl, ty_real, 3, ty_string, ty_real, ty_real);
-                    var _bannerSaveBinary = external_define(_file, "qol_banner_save_binary", dll_cdecl, ty_real, 2, ty_string, ty_real);
                     variable_global_set("__QOLNativeIndex", {prepare: _prepare, find: _find, changes: _changes, patch: _patch, world: undefined,
-                        region: -1, grid: -1, ready: false, cast: buffer_create(8, buffer_fixed, 1), countInteractables: _countInteractables,
-                        bannerSaveBinary: _bannerSaveBinary});
+                        region: -1, grid: -1, ready: false, cast: buffer_create(8, buffer_fixed, 1), countInteractables: _countInteractables});
                     show_debug_message("QoL GPS: Windows native planner loaded");
                 }
             }
@@ -41,6 +39,12 @@ function QOL_GPS_NativeFunction() {
 
 function QOL_GPS_GridString(_solid, _width, _height) {
     var _mp = mp_grid_create(0, 0, _width, _height, 16, 16), _copy = ds_grid_create(_width, _height);
+    // Smaller islands retain the main island's allocation. Only the active
+    // rectangle is valid, and ds_grid_to_mp_grid needs matching dimensions.
+    if (ds_grid_width(_solid) != _width || ds_grid_height(_solid) != _height) {
+        ds_grid_set_grid_region(_copy, _solid, 0, 0, _width - 1, _height - 1, 0, 0);
+        _solid = _copy;
+    }
     ds_grid_to_mp_grid(_solid, _mp);
     mp_grid_to_ds_grid(_mp, _copy);
     mp_grid_destroy(_mp);
@@ -60,7 +64,9 @@ function QOL_GPS_NativeBuildIndex(_index, _region, _r, _grid, _ids, _tiles, _ter
     var _fog = MINIMAP.bufferExplored[_region];
     _index.ids = _ids; _index.tiles = _tiles; _index.fog = _fog; _index.ready = false;
     var _bytes = _r.width * _r.height * 2;
-    if (buffer_get_size(_ids) != _bytes || buffer_get_size(_tiles) != _bytes || buffer_get_size(_fog) != _bytes * 2) return;
+    // Tile and interactable rows are packed at the region width. Spare
+    // capacity at the end is outside the query, even on a 600x600 save.
+    if (buffer_get_size(_ids) < _bytes || buffer_get_size(_tiles) < _bytes || buffer_get_size(_fog) < _bytes * 2) return;
     var _dataBindings = QOL_GPS_NativeAddress(_index, _ids) + " " + QOL_GPS_NativeAddress(_index, _tiles);
     _index.bindings = _dataBindings + " " + QOL_GPS_NativeAddress(_index, _fog);
     var _query = "0 " + string(_terrain.typeCount) + " " + _dataBindings + " " + QOL_GPS_NativeAddress(_index, _terrain.typeData);
@@ -195,7 +201,7 @@ function QOL_GPS_NativePlan(_w, _sx, _sy) {
     var _library = QOL_GPS_NativeFunction();
     if (_library < 0) return undefined;
     var _width = _w.width, _height = _w.height, _size = _width * _height * 2;
-    if (buffer_get_size(_w.ids) != _size) return undefined;
+    if (buffer_get_size(_w.ids) < _size) return undefined;
     var _fog = QOL_GPS_NativeFog(_w);
     var _query = string(_width) + " " + string(_height) + " " + (_w.phased ? "1 " : "0 ");
     if (_w.phased) {

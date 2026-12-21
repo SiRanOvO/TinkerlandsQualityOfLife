@@ -24,15 +24,30 @@ function QOL_PhaseBlocked(_s, _x, _y) {
     return false;
 }
 
+function QOL_PhaseIce(_tile, _fields) {
+    if (!is_array(_tile)) return false;
+    var _key = _tile[_fields.key];
+    return _key == "xmas_ice" || _key == "xmas_ice_boss";
+}
+
 function QOL_PhaseFinish(_s) {
     var _p = _s.player;
     if (!instance_exists(_p)) return;
     if (!is_undefined(_s.originalTile)) {
-        if (_p.currentTileData == _s.flightTile) _p.currentTileData = _s.originalTile;
+        var _tile = _p.currentTileData;
+        if (_tile == _s.flightTile) _p.currentTileData = _s.originalTile;
+        else if (_p.onMount && _p.netRegion == _s.region && QOL_PhaseIce(_tile, _s.tileFields)) {
+            // Entering a cell reloads native tile data before the next input
+            // impulse is computed. Undo only that ice factor, once per step.
+            var _factor = 100 / _tile[_s.tileFields.friction];
+            _p.appliedHSpeed *= _factor;
+            _p.appliedVSpeed *= _factor;
+        }
         _s.originalTile = undefined;
     }
     var _dx = _p.phyX - _s.x, _dy = _p.phyY - _s.y;
-    if (_p.netRegion != _s.region || (_dx == 0 && _dy == 0)) return;
+    // A recall can dismount and relocate the player in the same update.
+    if (!_p.onMount || _p.netRegion != _s.region || (_dx == 0 && _dy == 0)) return;
     var _steps = max(1, ceil(max(abs(_dx), abs(_dy))));
     var _x = _s.x, _y = _s.y;
     for (var _n = 0; _n < _steps; _n++) {
@@ -54,7 +69,7 @@ OnModLoad(function() {
     // The visible rider's tall bbox would seal one-tile passages by mistake.
     var _mask = asset_get_index("sprBasePlayerCollisionMask");
     var _ox = sprite_get_xoffset(_mask), _oy = sprite_get_yoffset(_mask);
-    global.__QOL_Phase = {player: noone, getID: method(undefined, asset_get_index("world_get_interactable_id_ij")),
+    global.__QOL_Phase = {player: noone, teleportMap: false, getID: method(undefined, asset_get_index("world_get_interactable_id_ij")),
         isWall: method(undefined, asset_get_index("world_interactable_is_wall")),
         online: method(undefined, asset_get_index("net_is_connected")),
         model: _model, setting: _setting, originalTile: undefined, tileFields: variable_global_get("__STR_E_TILE_DATA"),
@@ -71,18 +86,27 @@ OnModUpdate(function() {
     _s.player = noone;
     if (!instance_exists(_p) || !QOL_PhaseRiding(_p)) return;
     if (!_p.collides || !MINIMAP.initialized || !surface_exists(MINIMAP.surfaceWorld)) return;
+    // A waypoint closes the map one update before native placement. Leave
+    // collision to the game until that placement has completed.
+    var _closing = _s.teleportMap;
+    _s.teleportMap = MINIMAP.teleportMode;
+    if (_s.teleportMap || _closing || _p.onRecall) return;
     _s.player = _p;
     var _tile = _p.currentTileData, _fields = _s.tileFields;
-    if (is_array(_tile) && _tile[_fields.speed] < 100) {
-        _s.originalTile = _tile;
+    var _ice = QOL_PhaseIce(_tile, _fields);
+    _s.originalTile = _tile;
+    _s.flightTile = _tile;
+    if (is_array(_tile) && (_tile[_fields.speed] < 100 || _ice)) {
         _s.flightTile = array_create(array_length(_tile));
         array_copy(_s.flightTile, 0, _tile, 0, array_length(_tile));
-        _s.flightTile[_fields.speed] = 100;
+        _s.flightTile[_fields.speed] = max(100, _tile[_fields.speed]);
+        if (_ice) _s.flightTile[_fields.friction] = 100;
         _p.currentTileData = _s.flightTile;
     }
     _s.region = _p.netRegion;
     _s.x = _p.phyX; _s.y = _p.phyY;
-    _s.cols = surface_get_width(MINIMAP.surfaceWorld); _s.rows = surface_get_height(MINIMAP.surfaceWorld);
+    var _r = WORLD.regions[_s.region];
+    _s.cols = _r.width; _s.rows = _r.height;
     _p.collides = false;
 });
 

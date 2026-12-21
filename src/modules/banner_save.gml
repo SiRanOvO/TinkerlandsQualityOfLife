@@ -1,54 +1,47 @@
-function QOL_MB_FindSaveTag(_source, _from, _tag) {
-    var _len = string_length(_tag);
-    var _limit = buffer_get_size(_source) - _len;
-    for (var _i = _from; _i < _limit; _i++) {
-        if (buffer_peek(_source, _i, buffer_u8) != 64) continue;
-        var _j = 1;
-        while (_j < _len && buffer_peek(_source, _i + _j, buffer_u8) == ord(string_char_at(_tag, _j + 1))) _j++;
-        if (_j == _len && buffer_peek(_source, _i + _len, buffer_u8) == 0) return _i + _len + 1;
-    }
-    return -1;
-}
-
-function QOL_MB_SaveBinary(_source) {
-    if (@GPS_NATIVE_ENABLED@) {
-        if (QOL_GPS_NativeFunction() >= 0) {
-            var _index = variable_global_get("__QOLNativeIndex");
-            var _address = QOL_GPS_NativeAddress(_index, _source);
-            return external_call(_index.bannerSaveBinary, _address, buffer_get_size(_source));
+// Header entries are NUL-terminated. The world descriptor precedes
+// @STRUCTS@. Let the engine advance past the preview and other text fields.
+function QOL_MB_SaveHeader(_source, _end) {
+    if (_end <= 0 || buffer_peek(_source, _end, buffer_string) != "@END@") return undefined;
+    buffer_seek(_source, buffer_seek_start, 0);
+    var _basic = false, _world = undefined, _text = "";
+    while (buffer_tell(_source) < _end) {
+        var _previous = _text;
+        _text = buffer_read(_source, buffer_string);
+        if (!is_string(_text)) return undefined;
+        if (_text == "@BASIC_DATA@") _basic = true;
+        if (_text == "@STRUCTS@" && _basic) {
+            try { _world = json_parse(_previous); }
+            catch (_error) { return undefined; }
+        }
+        if (_text == "@BINARY@") {
+            if (!is_struct(_world) || !is_array(variable_struct_get(_world, "regions"))
+                || !variable_struct_exists(_world, "hasCaves")) return undefined;
+            return _world;
         }
     }
-    var _end = buffer_get_size(_source) - 6;
-    if (_end < 0 || buffer_peek(_source, _end, buffer_string) != "@END@") return -1;
-    var _basic = QOL_MB_FindSaveTag(_source, 0, "@BASIC_DATA@");
-    if (_basic == -1) return -1;
-    var _version = buffer_peek(_source, _basic, buffer_string);
-    if (_version != "28" && _version != "30") return -1;
-    var _structs = QOL_MB_FindSaveTag(_source, _basic, "@STRUCTS@");
-    return _structs == -1 ? -1 : QOL_MB_FindSaveTag(_source, _structs, "@BINARY@");
+    return undefined;
 }
 
-function QOL_MB_SaveSection(_source, _position, _end, _unpack) {
+// Read length-prefixed chunks without assuming a fixed compression block size.
+function QOL_MB_SaveSection(_source, _position, _end) {
     if (_position + 8 > _end) return undefined;
     var _bytes = buffer_peek(_source, _position, buffer_u32);
     var _parts = buffer_peek(_source, _position + 4, buffer_u32);
     _position += 8;
-    // The verified saves pack zlib chunks containing at most 256 KiB of uncompressed data.
-    if (_parts != ceil(_bytes / 262144)) return undefined;
+    if ((_bytes == 0) != (_parts == 0)) return undefined;
     var _chunks = [];
     for (var _n = 0; _n < _parts; _n++) {
         if (_position + 4 > _end) return undefined;
         var _length = buffer_peek(_source, _position, buffer_u32);
         _position += 4;
-        if (_length == 0 || _position + _length > _end) return undefined;
-        if (_unpack) array_push(_chunks, [_position, _length]);
+        if (_length == 0 || _length > _end - _position) return undefined;
+        array_push(_chunks, [_position, _length]);
         _position += _length;
     }
     return {next: _position, bytes: _bytes, chunks: _chunks};
 }
 
-function QOL_MB_ScanSavedIds(_catalog, _source, _section, _banned, _scan) {
-    if (_section.bytes == 0 || _section.bytes mod 2 != 0) return false;
+function QOL_MB_ScanSavedIds(_catalog, _source, _section, _cells, _banned, _scan) {
     var _remaining = _section.bytes;
     for (var _n = 0; _n < array_length(_section.chunks); _n++) {
         var _part = _section.chunks[_n];
@@ -58,33 +51,64 @@ function QOL_MB_ScanSavedIds(_catalog, _source, _section, _banned, _scan) {
         buffer_delete(_packed);
         if (!buffer_exists(_ids)) return false;
         var _bytes = buffer_get_size(_ids);
-        if (_bytes != min(262144, _remaining)) { buffer_delete(_ids); return false; }
-        QOL_MB_Accumulate(_catalog, _ids, _bytes div 2, _banned, _scan);
+        if (_bytes <= 0 || _bytes mod 2 != 0 || _bytes > _remaining) { buffer_delete(_ids); return false; }
+        // An outer island may share the main island's buffer capacity.
+        var _count = min(_cells, _bytes div 2);
+        if (_count > 0) QOL_MB_Accumulate(_catalog, _ids, _count, _banned, _scan);
+        _cells -= _count;
         buffer_delete(_ids);
         _remaining -= _bytes;
     }
-    return _remaining == 0;
+    return _remaining == 0 && _cells == 0;
+}
+
+// Interaction ID and interaction-reference grids (u16) are followed by
+// world and exploration map surfaces (u32) of the same capacity. Other
+// sections may be added before or after them. Reject ambiguous layouts.
+function QOL_MB_InteractionGrid(_sections, _base, _stride, _cells) {
+    var _found = undefined;
+    for (var _at = _base; _at + 3 < _base + _stride; _at++) {
+        var _bytes = _sections[_at].bytes;
+        if (_bytes < _cells * 2 || _bytes mod 2 || _sections[_at + 1].bytes != _bytes
+            || _sections[_at + 2].bytes != _bytes * 2 || _sections[_at + 3].bytes != _bytes * 2) continue;
+        if (!is_undefined(_found)) return undefined;
+        _found = _sections[_at];
+    }
+    return _found;
 }
 
 function QOL_MB_ReadSavedIsland(_s, _source) {
-    var _position = QOL_MB_SaveBinary(_source), _end = buffer_get_size(_source) - 6;
-    if (_position == -1) return undefined;
-    var _block = 0, _targets = [];
-    // Verified v28/v30 layout: 17 buffers per region; slot 13 is the u16 interactable ID grid.
+    var _end = buffer_get_size(_source) - string_byte_length("@END@") - 1;
+    var _world = QOL_MB_SaveHeader(_source, _end);
+    if (is_undefined(_world)) return undefined;
+    var _position = buffer_tell(_source), _sections = [];
     while (_position < _end) {
-        var _region = _block div 17;
-        var _target = (_region == 0 || _region == 2) && (_block mod 17 == 13);
-        var _section = QOL_MB_SaveSection(_source, _position, _end, _target);
+        var _section = QOL_MB_SaveSection(_source, _position, _end);
         if (is_undefined(_section)) return undefined;
-        if (_target) array_push(_targets, _section);
+        array_push(_sections, _section);
         _position = _section.next;
-        _block++;
     }
-    if (_block mod 17 != 0 || array_length(_targets) == 0) return undefined;
+    var _regions = _world.regions, _count = array_length(_regions);
+    if (!_count || array_length(_sections) mod _count != 0) return undefined;
+    var _stride = array_length(_sections) div _count;
+    var _targets = [];
+    for (var _i = 0; _i < _count; _i++) {
+        var _r = _regions[_i];
+        if (!is_struct(_r) || !is_string(variable_struct_get(_r, "name"))) return undefined;
+        if (!QOL_MB_IslandRegion(_world, _i)) continue;
+        var _width = variable_struct_get(_r, "width"), _height = variable_struct_get(_r, "height");
+        if (!is_numeric(_width) || !is_numeric(_height) || _width <= 0 || _height <= 0
+            || floor(_width) != _width || floor(_height) != _height) return undefined;
+        var _cells = _width * _height;
+        var _ids = QOL_MB_InteractionGrid(_sections, _i * _stride, _stride, _cells);
+        if (is_undefined(_ids)) return undefined;
+        array_push(_targets, {ids: _ids, cells: _cells});
+    }
+    if (!array_length(_targets)) return undefined;
     var _banned = {}, _catalog = _s.catalog, _scan = QOL_MB_BeginCount(_catalog);
-    // Section chunks accumulate into one histogram; interpret the sparse banner keys once per island.
     for (var _n = 0; _n < array_length(_targets); _n++) {
-        if (QOL_MB_ScanSavedIds(_catalog, _source, _targets[_n], _banned, _scan)) continue;
+        var _target = _targets[_n];
+        if (QOL_MB_ScanSavedIds(_catalog, _source, _target.ids, _target.cells, _banned, _scan)) continue;
         if (!is_undefined(_scan)) buffer_delete(_scan.counts);
         return undefined;
     }
@@ -101,7 +125,7 @@ function QOL_MB_SaveScope(_s, _world) {
     else if (_s.slot == _info.mainIslandName && _s.root != "") _root = _s.root;
     if (string_char_at(_root, string_length(_root)) != "/") _root += "/";
     var _file = _loadedFile ? filename_name(_path) : _world.name + ".tsav";
-    if (_world.islandID == 0 && !_world.isRandomIsland) _file = "main.tsav";
+    if (!_world.isRandomIsland) _file = "main.tsav";
     return {root: _root, slot: _info.mainIslandName, liveFile: string_lower(_file)};
 }
 
