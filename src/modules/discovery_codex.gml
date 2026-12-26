@@ -152,7 +152,7 @@ function QOL_CodexDrawClue(_gui, _kind, _text) {
 
 function QOL_CodexDrawInspector(_gui, _kind, _original) {
     var _row = _gui.selectedItemData;
-    if (QOL_HasConflict() || !is_array(_row) || is_undefined(_gui._baseX)) return method_call(_original, []);
+    if (!QOL_Enabled("recipes_preview") || !is_array(_row) || is_undefined(_gui._baseX)) return method_call(_original, []);
     var _text = QOL_CodexHint(_kind, _row);
     var _bridge = global.__QOL_DiscoveryNative;
     if (_kind == "upgrades" && _bridge.clues != -1 && _bridge.lastClues) {
@@ -208,7 +208,7 @@ OnModLoad(function() {
 
 OnModUpdate(function() {
     var _s = global.__QOL_CodexDiscovery, _gui = instance_find(_s.guiObject, 0);
-    if (!instance_exists(_gui) || QOL_HasConflict() || !is_array(_gui.selectedItemData)) return;
+    if (!instance_exists(_gui) || !QOL_Enabled("recipes_preview") || !is_array(_gui.selectedItemData)) return;
     var _original = _gui.contentInspector;
     for (var _i = 0; _i < array_length(_s.scripts); _i++) {
         var _type = _s.scripts[_i];

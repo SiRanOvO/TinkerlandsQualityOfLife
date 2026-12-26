@@ -6,12 +6,22 @@ function QOL_MB_IslandRegion(_world, _region) {
 function QOL_MB_BannerCatalog() {
     var _objects = variable_global_get("__DB_INTERACTABLE"), _mobs = variable_global_get("__DB_MOB");
     var _data = variable_global_get("__STR_E_INTERACTABLE_DATA"), _mobData = variable_global_get("__STR_E_MOB_DATA");
+    var _items = QOL_DiscoveryDB("ITEM");
     var _catalog = {slots: array_length(_objects), mobs: {}};
     for (var _i = 1; _i < array_length(_objects); _i++) {
         var _row = _objects[_i];
         if (!is_array(_row) || _row[_data.object] != objInteractableBanner) continue;
         var _references = _row[_data.ref_mob];
         if (!is_array(_references)) continue;
+        // A single-species banner names the mob on the item that places it.
+        // The Venomous Plant object references Vampire, but drops its own banner.
+        // Keep whole groups (e.g. mermen) from the placed object.
+        var _loot = _row[_data.loot];
+        if (array_length(_references) == 1 && is_array(_loot) && array_length(_loot) == 1) {
+            var _item = QOL_DiscoveryRow(_items, _loot[0][0]);
+            if (is_array(_item) && _item[_items.fields.build_block] == _i && is_numeric(_item[_items.fields.ref_mob]))
+                _references = [[_item[_items.fields.ref_mob]]];
+        }
         var _matching = [];
         for (var _n = 0; _n < array_length(_references); _n++) {
             var _id = _references[_n][0];
@@ -111,6 +121,10 @@ function QOL_MB_NaturalCandidate(_i, _j, _region, _player, _arg4, _arg5) {
     var _s = variable_global_get("__QOL_MainBanners");
     var _mob = _s.nativeCandidate(_i, _j, _region, _player, _arg4, _arg5);
     if (is_undefined(_mob) || !QOL_Enabled("main_island_banners") || _s.online()) return _mob;
+    // Invasions replace the normal spawn pool. Let the native result stand
+    // so a distant banner cannot remove every enemy needed for progress.
+    var _event = variable_global_get("__EVENT");
+    if (_event.current > 0 && !_event.normalSpawnEnabled) return _mob;
     var _world = variable_global_get("__WORLD_INFORMATION_STRUCT");
     if (!QOL_MB_IslandRegion(_world, _region)) return _mob;
     QOL_MB_Refresh(_s, _world);

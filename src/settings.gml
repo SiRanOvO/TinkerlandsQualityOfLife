@@ -38,7 +38,8 @@ function QOL_Model() {
         QOL_Setting("auto_pickup", ["Auto Pickup Range Adjustment", "自动拾取范围修改"], ["Use the backpack button beside the minimap to change auto pickup in singleplayer.", "单人游戏中点击小地图旁的背包按钮切换自动拾取范围。"], false),
         QOL_Setting("main_island_banners", ["Banner Range Adjustment", "旗帜生效范围修改"], ["A monster banner blocks matching natural spawns across this save's islands, without affecting statues.", "任意岛放下一面怪物旗帜，就阻止对应怪物在本存档各岛自然生成，不影响雕像。"], true),
         QOL_Setting("chest_monster_fuel", ["Fuel Machine Chest Supply", "自动燃料取用"], ["Use Monster Fuel from chests within three tiles of a wired Fuel Machine.", "燃料机可自动取用三格内箱子的怪物燃料。"], true),
-        QOL_Setting("penguin_interest", ["Restore Penguin Interest", "恢复企鹅利率"], ["Earn interest on your full vault balance without the 10 gold payout cap.", "按金库实际存款计息，取消每次最多领取 10 金币的限制。"], true)
+        QOL_Setting("penguin_interest", ["Restore Penguin Interest", "恢复企鹅利率"], ["Earn interest on your full vault balance without the 10 gold payout cap.", "按金库实际存款计息，取消每次最多领取 10 金币的限制。"], true),
+        QOL_Setting("recipes_preview", ["Recipes Preview", "图鉴预览"], ["Preview locked Codex entries, recipes, island rewards and Bard songs without unlocking them.", "预览图鉴、配方、岛屿收集奖励和吟游诗人曲目，保留原版解锁条件。"], true)
     ];
     var _byId = {};
     ini_open("sirans_qol.ini");

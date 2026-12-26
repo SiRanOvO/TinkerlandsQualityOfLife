@@ -63,16 +63,26 @@ function QOL_MB_ScanSavedIds(_catalog, _source, _section, _cells, _banned, _scan
 }
 
 // Interaction ID and interaction-reference grids (u16) are followed by
-// world and exploration map surfaces (u32) of the same capacity. Other
-// sections may be added before or after them. Reject ambiguous layouts.
-function QOL_MB_InteractionGrid(_sections, _base, _stride, _cells) {
+// world and exploration map surfaces (u32) of the same capacity. On islands
+// half as wide and tall as the main map an earlier pair also fits. The ship
+// uses the same section order with different dimensions, so check the offset
+// across the regular regions. Pocket maps have a separate surface layout.
+function QOL_MB_InteractionGrid(_sections, _stride, _regions) {
     var _found = undefined;
-    for (var _at = _base; _at + 3 < _base + _stride; _at++) {
-        var _bytes = _sections[_at].bytes;
-        if (_bytes < _cells * 2 || _bytes mod 2 || _sections[_at + 1].bytes != _bytes
-            || _sections[_at + 2].bytes != _bytes * 2 || _sections[_at + 3].bytes != _bytes * 2) continue;
+    for (var _offset = 0; _offset + 3 < _stride; _offset++) {
+        var _match = true;
+        for (var _n = 0; _n < array_length(_regions); _n++) {
+            var _r = _regions[_n], _at = _r.base + _offset;
+            var _bytes = _sections[_at].bytes;
+            if (_bytes < _r.cells * 2 || _bytes mod 2 || _sections[_at + 1].bytes != _bytes
+                || _sections[_at + 2].bytes != _bytes * 2 || _sections[_at + 3].bytes != _bytes * 2) {
+                _match = false;
+                break;
+            }
+        }
+        if (!_match) continue;
         if (!is_undefined(_found)) return undefined;
-        _found = _sections[_at];
+        _found = _offset;
     }
     return _found;
 }
@@ -91,24 +101,26 @@ function QOL_MB_ReadSavedIsland(_s, _source) {
     var _regions = _world.regions, _count = array_length(_regions);
     if (!_count || array_length(_sections) mod _count != 0) return undefined;
     var _stride = array_length(_sections) div _count;
-    var _targets = [];
+    var _targets = [], _layout = [];
     for (var _i = 0; _i < _count; _i++) {
         var _r = _regions[_i];
         if (!is_struct(_r) || !is_string(variable_struct_get(_r, "name"))) return undefined;
-        if (!QOL_MB_IslandRegion(_world, _i)) continue;
+        var _scanRegion = QOL_MB_IslandRegion(_world, _i);
+        if (!_scanRegion && _r.name != "Ship") continue;
         var _width = variable_struct_get(_r, "width"), _height = variable_struct_get(_r, "height");
         if (!is_numeric(_width) || !is_numeric(_height) || _width <= 0 || _height <= 0
             || floor(_width) != _width || floor(_height) != _height) return undefined;
-        var _cells = _width * _height;
-        var _ids = QOL_MB_InteractionGrid(_sections, _i * _stride, _stride, _cells);
-        if (is_undefined(_ids)) return undefined;
-        array_push(_targets, {ids: _ids, cells: _cells});
+        var _part = {base: _i * _stride, cells: _width * _height};
+        array_push(_layout, _part);
+        if (_scanRegion) array_push(_targets, _part);
     }
     if (!array_length(_targets)) return undefined;
+    var _offset = QOL_MB_InteractionGrid(_sections, _stride, _layout);
+    if (is_undefined(_offset)) return undefined;
     var _banned = {}, _catalog = _s.catalog, _scan = QOL_MB_BeginCount(_catalog);
     for (var _n = 0; _n < array_length(_targets); _n++) {
-        var _target = _targets[_n];
-        if (QOL_MB_ScanSavedIds(_catalog, _source, _target.ids, _target.cells, _banned, _scan)) continue;
+        var _target = _targets[_n], _ids = _sections[_target.base + _offset];
+        if (QOL_MB_ScanSavedIds(_catalog, _source, _ids, _target.cells, _banned, _scan)) continue;
         if (!is_undefined(_scan)) buffer_delete(_scan.counts);
         return undefined;
     }

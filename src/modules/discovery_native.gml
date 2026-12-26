@@ -34,7 +34,7 @@ OnModLoad(function() {
 
 OnModUpdate(function() {
     var _s = global.__QOL_DiscoveryNative;
-    var _on = !QOL_HasConflict();
+    var _on = QOL_Enabled("recipes_preview");
     if (_s.preview != -1 && _s.lastPreview != _on) {
         _s.lastPreview = _on;
         if (external_call(_s.preview, _on) < 0) {
@@ -56,7 +56,7 @@ OnModUpdate(function() {
             show_debug_message("QoL: Codex locked detail draw calls do not match this game build.");
         }
     }
-    var _fuel = _on && QOL_Enabled("chest_monster_fuel") && variable_global_exists("__QOL_ChestFuelPay");
+    var _fuel = QOL_Enabled("chest_monster_fuel") && variable_global_exists("__QOL_ChestFuelPay");
     if (_s.fuel != -1 && _s.lastFuel != _fuel) {
         _s.lastFuel = _fuel;
         if (external_call(_s.fuel, _fuel) < 0) {
