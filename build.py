@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from siranlib import LANGUAGES, check_version, script_record, verify_package
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.8.0'
+VERSION = '1.9.0'
 
 
 def write_package(path, key, script_id, source, comment, item=None):
@@ -41,7 +41,7 @@ def main():
     check_version(VERSION)
     output = ROOT / 'verification' if args.candidate else ROOT
     output.mkdir(exist_ok=True)
-    modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity', 'penguin_interest',
+    modules = ('target_reforge', 'target_reforge_ui', 'fisherman_table', 'five_gift_amity', 'penguin_interest', 'perfect_pitch',
                'map_auto_explore', 'movable_waypoints', 'night_vision', 'auto_pickup', 'quest_refresh', 'phoenix_phasing',
                'banner_save', 'main_island_banners', 'gps', 'gps_entities', 'gps_ui', 'gps_draw', 'gps_markers', 'gps_walk_plan', 'gps_walk_repair', 'gps_walk',
                'chest_fuel', 'discovery_native', 'discovery_locations', 'discovery_upgrades', 'discovery_codex')
