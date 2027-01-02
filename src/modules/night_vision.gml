@@ -234,17 +234,46 @@ OnModLoad(function() {
 });
 
 OnModUpdate(function() {
-    if (!QOL_Enabled("night_vision")) return;
-    var _s = QOL_NV_State();
-    QOL_NV_RestoreLight(_s);
-    QOL_NV_RestoreInput(_s);
-    var _input = QOL_NV_ReadInput();
-    var _visible = QOL_NV_Visible();
-    var _gw = display_get_gui_width();
-    var _gh = display_get_gui_height();
-    var _capture = QOL_NV_Frame(_s, _input, _visible, _gw, _gh);
-    if (_capture) QOL_NV_BlockInput(_s);
-    QOL_NV_PrepareLowSpec(_s);
+    var _vision = QOL_Enabled("night_vision"), _pickup = QOL_Enabled("auto_pickup");
+    if (!_vision && !_pickup) return;
+    var _player = MY_PLAYER;
+    if (_vision) {
+        var _s = QOL_NV_State();
+        QOL_NV_RestoreLight(_s);
+        QOL_NV_RestoreInput(_s);
+    }
+    if (_pickup) {
+        var _a = QOL_AP_State();
+        QOL_AP_RestoreDrops(_a);
+        QOL_NV_RestoreInput(_a);
+        _a.visible = false;
+    }
+    if (!instance_exists(_player)) {
+        if (_vision) {
+            _s.visible = false;
+            _s.hovered = false;
+            _s.held = false;
+            _s.previousDown = mouse_check_button(mb_left) || QOL_NV_Cached("__K_MENU_LEFT_CLICK");
+        }
+        return;
+    }
+    if (_pickup) _pickup = !_a.online();
+    if (!_vision && !_pickup) return;
+    // Both buttons belong to the same minimap strip. Read the HUD and pointer
+    // once, except when the first button consumes native mouse actions.
+    var _input = QOL_NV_ReadInput(), _visible = QOL_NV_Visible();
+    var _gw = display_get_gui_width(), _gh = display_get_gui_height();
+    if (_vision) {
+        if (QOL_NV_Frame(_s, _input, _visible, _gw, _gh)) {
+            QOL_NV_BlockInput(_s);
+            if (_pickup) _input = QOL_NV_ReadInput();
+        }
+        QOL_NV_PrepareLowSpec(_s);
+    }
+    if (_pickup) {
+        QOL_AP_UpdateButton(_a, _input, _visible, _gw, _gh);
+        if (!variable_global_get("__PAUSE_ENTITIES")) QOL_AP_UpdateDrops(_a, _player);
+    }
 });
 
 OnModDraw(function() {

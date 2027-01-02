@@ -110,6 +110,16 @@ function QOL_GPS_Input(_s) {
     var _input = QOL_NV_ReadInput();
     _s.input = _input;
     _s.hover = -1;
+    // The collapsed HUD has no GPS controls. Keep release handling on the
+    // regular path if the map closed during a drag, rename or right click.
+    if (!_s.full && !_s.held && !_s.walkRightHeld && !_s.renamePending && is_undefined(_s.drag)) {
+        if (!variable_struct_exists(_s, "layout") || _s.layout.open || _s.layout.z != GUI_SCALE)
+            _s.layout = QOL_GPS_Layout(_s);
+        _s.previousDown = _input.down;
+        _s.markerHover = false;
+        _s.blankPress = undefined;
+        return;
+    }
     _s.layout = QOL_GPS_Layout(_s);
     var _l = _s.layout;
     if (instance_exists(asset_get_index("objGUITextInput")) || MINIMAP.teleportMode) {

@@ -145,13 +145,12 @@ function QOL_GPS_DrawBossCursors(_s) {
 }
 
 function QOL_GPS_Draw(_s) {
-    QOL_EnsureChineseGlyphs(QOL_Model());
     var _colour = draw_get_color(), _alpha = draw_get_alpha();
-    QOL_GPS_WalkDraw(_s);
-    QOL_GPS_DrawTargets(_s);
-    if (_s.walkStatus == "") QOL_GPS_Navigation(_s);
+    if (!is_undefined(_s.walk) || _s.walkStatus != "") QOL_GPS_WalkDraw(_s);
+    if (array_length(_s.targets)) QOL_GPS_DrawTargets(_s);
+    if (_s.walkStatus == "" && !is_undefined(_s.selected)) QOL_GPS_Navigation(_s);
     if (!_s.full) QOL_GPS_DrawBossCursors(_s);
-    QOL_GPS_Panel(_s);
+    else QOL_GPS_Panel(_s);
     if (!is_undefined(_s.drag) && _s.drag.moved) QOL_GPS_Icon(_s, _s.selected.sprite, _s.input.x, _s.input.y, 14 * GUI_SCALE, c_yellow);
     draw_set_color(_colour); draw_set_alpha(_alpha);
 }

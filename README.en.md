@@ -6,7 +6,7 @@
 
 ## Install or upgrade
 
-1. Close the game. Download `SiRans_QoL_1.9.0.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest).
+1. Close the game. Download `SiRans_QoL_1.9.1.zip` under **Assets** on the [latest release](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest).
 2. Put the ZIP in the `mods` folder of your Tinkerlands installation. **Do not extract it.** When upgrading, replace the previous QoL ZIP.
 3. Launch the game and open **Mod Settings** from the title screen. GPS, Map Auto Explore, NPC Quest Refresh, Phoenix Mount Phasing, and Auto Pickup Range Adjustment are off by default.
 

@@ -99,7 +99,6 @@ function QOL_GPS_Targets(_s) {
 
     var _targets = [], _fields = variable_global_get("__STR_E_NPC_DATA"), _npcs = variable_global_get("__DB_NPC");
     var _size = WORLD.regions[_region], _fog = MINIMAP.bufferExplored[_region];
-    var _npcName = method(undefined, asset_get_index("npc_get_name"));
     var _count = array_length(_s.entities);
     for (var _i = 0; _i < _count; _i++) {
         var _entity = _s.entities[_i], _inst = _entity.inst;
@@ -111,7 +110,7 @@ function QOL_GPS_Targets(_s) {
         var _record = _npcs[_entity.id];
         if (_entity.locale != _locale || _record != _entity.npcRow) {
             _entity.sprite = _record[_fields.portrait];
-            _entity.label = _npcName(_entity.id);
+            _entity.label = _s.npcName(_entity.id);
             _entity.npcRow = _record;
             _entity.locale = _locale;
         }
@@ -146,19 +145,26 @@ function QOL_GPS_FrameBounds(_sprite, _frame) {
 }
 
 function QOL_GPS_BossCursors() {
-    var _previous = QOL_GPS_State().bossCursors;
-    var _result = [], _p = MY_PLAYER, _z = GUI_SCALE;
-    var _object = asset_get_index("objMob"), _db = variable_global_get("__DB_MOB");
+    var _object = asset_get_index("objMob"), _count = instance_number(_object);
+    if (_count == 0) return [];
+    var _result = [], _p = MY_PLAYER, _db = variable_global_get("__DB_MOB");
     var _fields = variable_global_get("__STR_E_MOB_DATA");
-    var _center = QOL_GPS_VisualCenter(_p);
-    var _camera = view_get_camera(0);
-    var _right = CAMERA_X + camera_get_view_width(_camera), _bottom = CAMERA_Y + camera_get_view_height(_camera);
-    var _px = (_center.x - CAMERA_X) * _z, _py = (_center.y - CAMERA_Y) * _z;
-    for (var _i = 0; _i < instance_number(_object); _i++) {
+    var _center = undefined, _previous, _z, _right, _bottom, _px, _py;
+    for (var _i = 0; _i < _count; _i++) {
         var _mob = instance_find(_object, _i);
         if (_mob.netRegion != _p.netRegion || !_mob.visible || _mob.hp <= 0) continue;
         var _row = _db[_mob.mobID];
         if (!_row[_fields.boss]) continue;
+        if (is_undefined(_center)) {
+            _previous = QOL_GPS_State().bossCursors;
+            _center = QOL_GPS_VisualCenter(_p);
+            var _camera = view_get_camera(0);
+            _right = CAMERA_X + camera_get_view_width(_camera);
+            _bottom = CAMERA_Y + camera_get_view_height(_camera);
+            _z = GUI_SCALE;
+            _px = (_center.x - CAMERA_X) * _z;
+            _py = (_center.y - CAMERA_Y) * _z;
+        }
         var _target = QOL_GPS_VisualCenter(_mob);
         var _bounds = QOL_GPS_FrameBounds(_mob.spriteIndex, floor(_mob.imageIndex));
         var _visualX = _target.x + _bounds.dx * _mob.xScale + _mob.shakeX;

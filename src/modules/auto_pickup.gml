@@ -83,11 +83,10 @@ function QOL_AP_UpdateDrops(_s, _player) {
     _s.extended = _extended;
 }
 
-function QOL_AP_UpdateButton(_s) {
-    var _input = QOL_NV_ReadInput();
-    _s.visible = QOL_NV_Visible();
+function QOL_AP_UpdateButton(_s, _input, _visible, _gw, _gh) {
+    _s.visible = _visible;
     _s.hovered = false;
-    if (_s.visible && QOL_NV_Layout(_s, display_get_gui_width(), display_get_gui_height())) {
+    if (_s.visible && QOL_NV_Layout(_s, _gw, _gh)) {
         // One native toolbar step below the night-vision button.
         _s.rect[1] += round(18 * _s.scale);
         _s.rect[3] += round(18 * _s.scale);
@@ -105,17 +104,6 @@ function QOL_AP_UpdateButton(_s) {
     if (!_input.down || !_input.focused) _s.held = false;
     _s.previousDown = _input.down;
 }
-
-OnModUpdate(function() {
-    if (!QOL_Enabled("auto_pickup")) return;
-    var _s = QOL_AP_State(), _player = MY_PLAYER;
-    QOL_AP_RestoreDrops(_s);
-    QOL_NV_RestoreInput(_s);
-    _s.visible = false;
-    if (!instance_exists(_player) || _s.online()) return;
-    QOL_AP_UpdateButton(_s);
-    if (!variable_global_get("__PAUSE_ENTITIES")) QOL_AP_UpdateDrops(_s, _player);
-});
 
 OnModDraw(function() {
     if (variable_global_exists("__QOL_AutoPickup")) QOL_AP_RestoreDrops(variable_global_get("__QOL_AutoPickup"));

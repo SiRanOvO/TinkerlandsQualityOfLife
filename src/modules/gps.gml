@@ -12,6 +12,7 @@ function QOL_GPS_State() {
             asset_get_index("sprGUIIngameIconTeleport"), asset_get_index("sprGUIIngameIconCheck"), asset_get_index("sprTombStone")],
         deathPins: {}, nextDeathId: -2,
         entities: [], targets: [], bossCursors: [], selected: undefined, status: "", scanAt: 0,
+        npcName: method(undefined, asset_get_index("npc_get_name")),
         walk: undefined, walkPool: undefined, walkStatus: "", walkRightHeld: false,
         visible: false, full: false, held: false, previousDown: false, shielded: false,
         savedInput: [], drag: undefined, renamePending: false, markerHover: false, blankPress: undefined, hover: -1, input: undefined,
@@ -198,9 +199,9 @@ OnModUpdate(function() {
     // finishing captured gestures even when a menu hides the HUD.
     if (_s.visible) _s.targets = QOL_GPS_Targets(_s);
     else _s.drag = undefined;
-    QOL_GPS_UpdateSelection(_s);
+    if (!is_undefined(_s.selected)) QOL_GPS_UpdateSelection(_s);
     QOL_GPS_Input(_s);
-    QOL_GPS_WalkUpdate(_s);
+    if (!is_undefined(_s.walk)) QOL_GPS_WalkUpdate(_s);
 });
 
 OnModDrawGUIEnd(function() {

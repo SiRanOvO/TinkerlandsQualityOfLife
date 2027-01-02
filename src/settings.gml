@@ -84,12 +84,12 @@ function QOL_Conflicts() {
 }
 
 function QOL_HasConflict() {
-    var _s = QOL_Model();
-    return array_length(_s.conflicts) > 0;
+    return array_length(variable_global_get("__SIRAN_QOL_STATE").conflicts) > 0;
 }
 
 function QOL_Enabled(_key) {
-    var _s = QOL_Model();
+    // The first OnModLoad initializes this model before any feature hooks run.
+    var _s = variable_global_get("__SIRAN_QOL_STATE");
     if (array_length(_s.conflicts) > 0) return false;
     var _entry = variable_struct_get(_s.byId, _key);
     return !is_undefined(_entry) && _entry.enabled;

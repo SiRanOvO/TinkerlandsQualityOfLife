@@ -6,7 +6,7 @@
 
 ## 安装与更新
 
-1. 退出游戏，在[最新版本](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest)的 **Assets** 下载 `SiRans_QoL_1.9.0.zip`。
+1. 退出游戏，在[最新版本](https://github.com/SiRanOvO/TinkerlandsQualityOfLife/releases/latest)的 **Assets** 下载 `SiRans_QoL_1.9.1.zip`。
 2. 将 ZIP **原样放入** Tinkerlands 安装目录的 `mods` 文件夹，不要解压。更新时，用新 ZIP 替换旧版 QoL。
 3. 启动游戏，在主菜单打开 **模组设置**。GPS、地图自动探索、刷新任务、凤凰坐骑虚化和自动拾取范围修改默认关闭，按需开启即可。
 
